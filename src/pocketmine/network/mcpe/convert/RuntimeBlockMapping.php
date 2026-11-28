@@ -140,8 +140,8 @@ final class RuntimeBlockMapping{
 		}catch(Throwable $e){
 			self::$bedrockKnownStates = null;
 			self::$stateToRuntimeMap = null;
-				self::$hashToRuntimeMap = null;
-				self::$runtimeToStates = null;
+			self::$hashToRuntimeMap = null;
+			self::$runtimeToStates = null;
 			self::$runtimeToId = null;
 			self::$idToRuntime = null;
 			self::$dataDrivenBlockPalette = null;

@@ -2673,7 +2673,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 		$pk->serverSoftwareVersion = sprintf("%s %s", NAME, VERSION);
 		$pk->propertyData = new CompoundTag();
 		$pk->blockPaletteChecksum = 0;
-		$pk->blockNetworkIdsAreHashes = true;
+		$pk->blockNetworkIdsAreHashes = false;
 		$pk->worldTemplateId = new UUID();
 		$pk->blockPalette = RuntimeBlockMapping::getDataDrivenBlockPalette();
 		$this->sendDataPacket($pk);
