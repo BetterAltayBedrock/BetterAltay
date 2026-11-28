@@ -47,6 +47,7 @@ use pocketmine\network\mcpe\protocol\EmotePacket;
 use pocketmine\network\mcpe\protocol\InteractPacket;
 use pocketmine\network\mcpe\protocol\InventoryTransactionPacket;
 use pocketmine\network\mcpe\protocol\ItemFrameDropItemPacket;
+use pocketmine\network\mcpe\protocol\ItemStackRequestPacket;
 use pocketmine\network\mcpe\protocol\LevelSoundEventPacket;
 use pocketmine\network\mcpe\protocol\LoginPacket;
 use pocketmine\network\mcpe\protocol\MapInfoRequestPacket;
@@ -78,6 +79,8 @@ use pocketmine\network\mcpe\protocol\TextPacket;
 use pocketmine\network\mcpe\protocol\types\SkinAdapterSingleton;
 use pocketmine\network\mcpe\protocol\UpdateAdventureSettingsPacket;
 use pocketmine\network\mcpe\protocol\UpdateClientOptionsPacket;
+use pocketmine\network\mcpe\protocol\ServerboundDataStorePacket;
+use pocketmine\network\mcpe\protocol\ServerboundDataDrivenScreenClosedPacket;
 use pocketmine\Player;
 use pocketmine\Server;
 use pocketmine\timings\Timings;
@@ -166,6 +169,10 @@ class PlayerNetworkSessionAdapter extends NetworkSession{
 		return $this->player->handleInventoryTransaction($packet);
 	}
 
+	public function handleItemStackRequest(ItemStackRequestPacket $packet) : bool{
+		return ItemStackRequestHandler::handle($this->player, $packet);
+	}
+
 	public function handleMobEquipment(MobEquipmentPacket $packet) : bool{
 		return $this->player->handleMobEquipment($packet);
 	}
@@ -251,10 +258,6 @@ class PlayerNetworkSessionAdapter extends NetworkSession{
 		return true;
 	}
 
-	public function handleItemFrameDropItem(ItemFrameDropItemPacket $packet) : bool{
-		return $this->player->handleItemFrameDropItem($packet);
-	}
-
 	public function handleBossEvent(BossEventPacket $packet) : bool{
 		return false; //TODO
 	}
@@ -281,6 +284,14 @@ class PlayerNetworkSessionAdapter extends NetworkSession{
 
 	public function handleBookEdit(BookEditPacket $packet) : bool{
 		return $this->player->handleBookEdit($packet);
+	}
+
+	public function handleServerboundDataStore(ServerboundDataStorePacket $packet) : bool{
+		return $this->player->getDDUISession()->update($packet->getUpdate());
+	}
+
+	public function handleServerboundDataDrivenScreenClosed(ServerboundDataDrivenScreenClosedPacket $packet) : bool{
+		return $this->player->getDDUISession()->closed($packet->formId, $packet->closeReason);
 	}
 
 	public function handleModalFormResponse(ModalFormResponsePacket $packet) : bool{

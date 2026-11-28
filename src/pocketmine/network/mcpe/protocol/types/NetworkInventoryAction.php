@@ -29,6 +29,8 @@ use pocketmine\inventory\EnchantInventory;
 use pocketmine\inventory\FakeInventory;
 use pocketmine\inventory\FakeResultInventory;
 use pocketmine\inventory\PlayerUIInventory;
+use pocketmine\inventory\TradeInventory;
+use pocketmine\network\mcpe\protocol\types\inventory\UIInventorySlotOffset;
 use pocketmine\inventory\transaction\action\CreativeInventoryAction;
 use pocketmine\inventory\transaction\action\DropItemAction;
 use pocketmine\inventory\transaction\action\EnchantAction;
@@ -71,6 +73,9 @@ class NetworkInventoryAction{
 	public const SOURCE_TYPE_TRADING_USE_INPUTS = -22;
 	public const SOURCE_TYPE_TRADING_OUTPUT = -23;
 
+	public const SOURCE_TYPE_TRADE_COMPANION_INVENTORY = -30;
+	public const SOURCE_TYPE_TRADE_COMPANION_UI = -31;
+
 	/** Any client-side window dropping its contents when the player closes it */
 	public const SOURCE_TYPE_CONTAINER_DROP_CONTENTS = -100;
 
@@ -81,8 +86,8 @@ class NetworkInventoryAction{
 	public const ACTION_MAGIC_SLOT_PICKUP_ITEM = 1;
 
 	public int $sourceType;
-	public int $windowId;
-	public int $sourceFlags = 0;
+	public ?int $windowId = null;
+	public ?int $sourceFlags = 0;
 	public int $inventorySlot;
 	public ItemStackWrapper $oldItem;
 	public ItemStackWrapper $newItem;
@@ -113,30 +118,10 @@ class NetworkInventoryAction{
 	 */
 	public function write(NetworkBinaryStream $packet) : void{
 		$packet->putUnsignedVarInt($this->sourceType);
-		switch($this->sourceType){
-			case self::SOURCE_TODO:
-			case self::SOURCE_UNTRACKED_INTERACTION_UI:
-			case self::SOURCE_CONTAINER:
-				$packet->putBool(true);
-				$packet->putBool(true);
-				$packet->putByte($this->windowId);
-				$packet->putBool(false);
-
-				break;
-			case self::SOURCE_CREATIVE:
-			case self::SOURCE_GLOBAL_INVENTORY:
-				break;
-			case self::SOURCE_WORLD:
-				$packet->putBool(false);
-				$packet->putBool(true);
-				$packet->putBool(true);
-				$packet->putUnsignedVarInt($this->sourceFlags);
-				break;
-			default:
-				$packet->putBool(false);
-				$packet->putBool(false);
-		}
-
+		$packet->putBool($this->windowId !== null);
+		$packet->putByte($this->windowId);
+		$packet->putBool($this->sourceFlags !== null);
+		$packet->putUnsignedVarInt($this->sourceFlags);
 		$packet->putUnsignedVarInt($this->inventorySlot);
 		$this->oldItem->write($packet, true);
 		$this->newItem->write($packet, true);
@@ -201,6 +186,21 @@ class NetworkInventoryAction{
 								throw new InvalidStateException("Unexpected fake inventory given. Expected " . EnchantInventory::class . " , given " . get_class($window));
 							}
 						}
+					case self::SOURCE_TYPE_TRADE_COMPANION_INVENTORY:
+					    return null;
+					case self::SOURCE_TYPE_TRADE_COMPANION_UI:
+						return null;
+					case self::SOURCE_TYPE_TRADING_INPUT_1:
+					case self::SOURCE_TYPE_TRADING_INPUT_2:
+					case self::SOURCE_TYPE_TRADING_USE_INPUTS:
+						return null;
+					case self::SOURCE_TYPE_TRADING_OUTPUT:
+						$tradeWindow = $player->findWindow(TradeInventory::class);
+						if($tradeWindow instanceof TradeInventory){
+							$oldItem = $player->getUIInventory()->getItem(UIInventorySlotOffset::CREATED_ITEM_OUTPUT);
+							return new SlotChangeAction($player->getUIInventory(), UIInventorySlotOffset::CREATED_ITEM_OUTPUT, $oldItem, $newItem);
+						}
+						throw new UnexpectedValueException("Player " . $player->getName() . " has no open trade window for trading output");
 					case self::SOURCE_TYPE_FAKE_INVENTORY_INPUT:
 					case self::SOURCE_TYPE_FAKE_INVENTORY_MATERIAL:
 						return null; // useless noise

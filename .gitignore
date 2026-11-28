@@ -20,6 +20,9 @@ server.lock
 .phpactor.json
 .phpcs.xml
 
+# NetherNet server identity, generated on first start and holding a private key
+nethernet-identity.pem
+
 # Common IDEs
 .idea/*
 !.idea/codeStyles/

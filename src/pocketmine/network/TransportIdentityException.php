@@ -21,32 +21,13 @@
 
 declare(strict_types=1);
 
-namespace pocketmine\network\mcpe\protocol;
+namespace pocketmine\network;
 
-#include <rules/DataPacket.h>
+use RuntimeException;
 
-use pocketmine\network\mcpe\NetworkSession;
-
-class ItemFrameDropItemPacket extends DataPacket{
-
-	public const NETWORK_ID = ProtocolInfo::ITEM_FRAME_DROP_ITEM_PACKET;
-
-	/** @var int */
-	public $x;
-	/** @var int */
-	public $y;
-	/** @var int */
-	public $z;
-
-	protected function decodePayload(){
-		$this->getBlockPosition($this->x, $this->y, $this->z);
-	}
-
-	protected function encodePayload(){
-		$this->putBlockPosition($this->x, $this->y, $this->z);
-	}
-
-	public function handle(NetworkSession $session) : bool{
-		return $session->handleItemFrameDropItem($this);
-	}
+/**
+ * Thrown when the identity proven by the transport layer for a connection does not match the public key the client
+ * presented in its login packet.
+ */
+class TransportIdentityException extends RuntimeException{
 }
