@@ -296,7 +296,6 @@ class CraftingDataPacket extends DataPacket{
 			$writer->reset();
 		}
 
-		$counter = 0;
 		$this->putUnsignedVarInt(count($this->shapelessRecipes));
 		foreach($this->shapelessRecipes as $d){
 			$entryType = self::writeEntry($d, $writer, ++$counter);
