@@ -71,6 +71,7 @@ class UpdateSubChunkBlocksPacket extends DataPacket{
 		$this->subChunkX = $this->subChunkY = $this->subChunkZ = 0;
 		$this->getBlockPosition($this->subChunkX, $this->subChunkY, $this->subChunkZ);
 		$this->layer0Updates = [];
+		$this->layer1Updates = [];
 		for($i = 0, $count = $this->getUnsignedVarInt(); $i < $count; ++$i){
 			$this->layer0Updates[] = UpdateSubChunkBlocksPacketEntry::read($this);
 		}
