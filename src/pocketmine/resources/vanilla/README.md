@@ -67,3 +67,7 @@ This file contains a list of items with their runtime ID and version
 
 ## item_components.json
 This file defines a mapping of item identifiers to their encoded component data.
+
+## voxel_shapes.json
+This file contains the vanilla voxel shapes (face-culling shapes) as a list of `{identifier, boxes}` entries. Box corners are given in 1/16 block units, as in the vanilla behavior pack.
+It is sent to clients in `VoxelShapesPacket` during login. Entries without an identifier are shapes which cannot be referenced by name.

@@ -52,7 +52,8 @@ final class SerializableVoxelCells{
 		$zSize = $in->getByte();
 
 		$storage = [];
-		for($i = 0; $i < $in->getUnsignedVarInt(); $i++){
+		$count = $in->getUnsignedVarInt();
+		for($i = 0; $i < $count; $i++){
 			$storage[] = $in->getByte();
 		}
 

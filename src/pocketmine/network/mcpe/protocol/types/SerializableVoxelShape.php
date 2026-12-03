@@ -54,17 +54,20 @@ final class SerializableVoxelShape{
 		$cells = SerializableVoxelCells::read($in);
 
 		$xCoordinates = [];
-		for($i = 0; $i < $in->getUnsignedVarInt(); ++$i){
+		$count = $in->getUnsignedVarInt();
+		for($i = 0; $i < $count; ++$i){
 			$xCoordinates[] = $in->getLFloat();
 		}
 
 		$yCoordinates = [];
-		for($i = 0; $i < $in->getUnsignedVarInt(); ++$i){
+		$count = $in->getUnsignedVarInt();
+		for($i = 0; $i < $count; ++$i){
 			$yCoordinates[] = $in->getLFloat();
 		}
 
 		$zCoordinates = [];
-		for($i = 0; $i < $in->getUnsignedVarInt(); ++$i){
+		$count = $in->getUnsignedVarInt();
+		for($i = 0; $i < $count; ++$i){
 			$zCoordinates[] = $in->getLFloat();
 		}
 

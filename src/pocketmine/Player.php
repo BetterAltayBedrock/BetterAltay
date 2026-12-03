@@ -2637,7 +2637,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 		}
 
 		$this->sendDataPacket(JigsawStructureDataPacket::fromJson());
-		$this->sendDataPacket(new VoxelShapesPacket());
+		$this->sendDataPacket(VoxelShapesPacket::fromJson());
 
 		$spawnPosition = $this->getSpawn();
 
