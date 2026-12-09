@@ -13,11 +13,12 @@ class SetHudPacket extends DataPacket{
 	public const NETWORK_ID = ProtocolInfo::SET_HUD_PACKET;
 
 	/** @var int[] */
-	public array $hudElements;
+	public array $hudElements = [];
 	public int $visibility;
 
 	protected function decodePayload() : void{
-		for($index = 0; $index < $this->getUnsignedVarInt(); $index++){
+		$count = $this->getUnsignedVarInt();
+		for($index = 0; $index < $count; $index++){
 			$this->hudElements[] = $this->getVarInt();
 		}
 
