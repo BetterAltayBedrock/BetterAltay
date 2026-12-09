@@ -25,12 +25,14 @@ use function is_int;
 use function is_string;
 use function is_bool;
 use function is_finite;
+use function json_encode;
 use function array_keys;
 use function array_merge;
 use function array_values;
 use function preg_replace;
 use function str_starts_with;
 use function substr;
+use const JSON_THROW_ON_ERROR;
 
 class DDUI{
 	
@@ -172,7 +174,7 @@ class DDUI{
 			throw new \InvalidArgumentException("Invalid dropdown size");
 		}
 
-        $extra = ["items.length" => count($labels)];
+        $items = [];
 
         foreach(array_values($labels) as $i => $item){
             $text = is_array($item) ? ($item["label"] ?? null) : $item;
@@ -181,10 +183,14 @@ class DDUI{
 				throw new \InvalidArgumentException("Dropdown labels and descriptions must be strings");
 			}
 
-            $extra["items." . $i . ".label"] = $text;
-            $extra["items." . $i . ".description"] = $description;
-            $extra["items." . $i . ".value"] = $i;
+            $items[] = ["label" => $text, "description" => $description, "value" => $i];
         }
+
+        //since 26.70 (protocol 2259) lists are one JSON string marked by __is_array
+        $extra = [
+            "items" => (string) json_encode($items, JSON_THROW_ON_ERROR),
+            "items.__is_array" => true,
+        ];
 
         $count = count($labels);
 
@@ -217,11 +223,11 @@ class DDUI{
 	}
 
     private function storePrefix() : string{
-        return "minecraft:" . $this->property();
+        return "minecraft." . $this->property();
     }
 
     private static function storeNameForProperty(string $property, string $path) : string{
-        return "minecraft:" . $property . "." . (preg_replace("/\.(\d+)(?=\.|$)/", "[$1]", $path) ?? $path);
+        return "minecraft." . $property . "." . (preg_replace("/\.(\d+)(?=\.|$)/", "[$1]", $path) ?? $path);
     }
 
     private function storeName(string $path) : string{
@@ -309,7 +315,7 @@ class DDUI{
 
         $this->counts[$path] = ($this->counts[$path] ?? 0) + 1;
 
-        $this->player->dataPacket(ClientboundDataStorePacket::create([new DataStoreUpdate($this->storeName($path), $data, $this->counts[$path])]));
+        $this->player->dataPacket(ClientboundDataStorePacket::create([new DataStoreChange($this->storeName($path), $this->counts[$path], $data)]));
     }
 
     public function handleUpdate(DataStoreUpdate $update) : void{
@@ -400,7 +406,7 @@ class DDUI{
     }
 
     private function clearProperty(string $property) : void{
-        $removals = [new DataStoreRemoval("minecraft:" . $property)];
+        $removals = [new DataStoreRemoval("minecraft." . $property)];
 
         foreach(array_keys($this->fields) as $path){
             $removals[] = new DataStoreRemoval(self::storeNameForProperty($property, $path));
