@@ -97,12 +97,8 @@ class NetworkInventoryAction{
 	 */
 	public function read(NetworkBinaryStream $packet) : static{
 		$this->sourceType = $packet->getUnsignedVarInt();
-		if($packet->getBool()){
-			$this->windowId = Binary::signByte($packet->getByte());
-		}
-		if($packet->getBool()){
-			$this->sourceFlags = $packet->getUnsignedVarInt();
-		}
+		$this->windowId = $packet->readOptional(fn() => Binary::signByte($packet->getByte()));
+		$this->sourceFlags = $packet->readOptional(fn() => $packet->getUnsignedVarInt());
 		$this->inventorySlot = $packet->getUnsignedVarInt();
 		$this->oldItem = ItemStackWrapper::read($packet, true);
 		$this->newItem = ItemStackWrapper::read($packet, true);
@@ -118,10 +114,8 @@ class NetworkInventoryAction{
 	 */
 	public function write(NetworkBinaryStream $packet) : void{
 		$packet->putUnsignedVarInt($this->sourceType);
-		$packet->putBool($this->windowId !== null);
-		$packet->putByte($this->windowId);
-		$packet->putBool($this->sourceFlags !== null);
-		$packet->putUnsignedVarInt($this->sourceFlags);
+		$packet->writeOptional($this->windowId, fn(int $windowId) => $packet->putByte($windowId));
+		$packet->writeOptional($this->sourceFlags, fn(int $sourceFlags) => $packet->putUnsignedVarInt($sourceFlags));
 		$packet->putUnsignedVarInt($this->inventorySlot);
 		$this->oldItem->write($packet, true);
 		$this->newItem->write($packet, true);
