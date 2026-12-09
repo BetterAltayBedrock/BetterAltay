@@ -57,7 +57,7 @@ When Mojang introduces new content, several server-side data files must often be
 * **`block_palette.nbt`** – Taken from [altayofficial/BedrockData](https://github.com/altayofficial/BedrockData) or [Kaooot/bedrock-network-data](https://github.com/Kaooot/bedrock-network-data/) or [CloudburstMC/Data](https://github.com/CloudburstMC/Data).
 * **`r12_to_current_block_map.json`** – Updated by https://github.com/BetterAltayBedrock/r12-map-updater if needed.
 
-* **`stripped_biome_definitions.json`** – Obtainable from [CloudburstMC/Data](https://github.com/CloudburstMC/Data) or generated via ProxyPass.
+* **`data_driven_blocks.nbt`** – Obtainable from [CloudburstMC/Data](https://github.com/CloudburstMC/Data) or generated via ProxyPass.
 
 * **`level_sound_id_map.json`** – Either updated by [extract_sound_map.py](https://gist.github.com/Benedikt05/977080670a15c8532ec3f1b82032d1d6) or taken from [altayofficial/BedrockData](https://github.com/altayofficial/BedrockData).
 
