@@ -34,6 +34,9 @@ class OdicValidator implements Validator{
 
 	public const MOJANG_AUDIENCE = "api://auth-minecraft-services/multiplayer";
 
+	/** Seconds of clock difference accepted between this server and Microsoft's token services. */
+	private const CLOCK_SKEW_LEEWAY_SECONDS = 30;
+
 	public function __construct(
 		private JwtToken $token,
 		private string $clientDataJwt,
@@ -42,6 +45,8 @@ class OdicValidator implements Validator{
 	){ }
 
 	public function validate() : ValidatorResult{
+		JWT::$leeway = self::CLOCK_SKEW_LEEWAY_SECONDS;
+
 		try{
 			$header = $this->token->getHeader();
 
