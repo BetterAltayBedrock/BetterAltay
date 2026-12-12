@@ -4249,13 +4249,13 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 	 * @return bool if transfer was successful.
 	 */
 	public function transfer(string $address, int $port = 19132, string $message = "transfer", ?TransferPlayerUIOptions $uiOptions = null) : bool{
-		$ev = new PlayerTransferEvent($this, $address, $port, $message);
+		$ev = new PlayerTransferEvent($this, $address, $port, $message, $uiOptions);
 		$ev->call();
 		if(!$ev->isCancelled()){
 			$pk = new TransferPacket();
 			$pk->address = $ev->getAddress();
 			$pk->port = $ev->getPort();
-			$pk->serverTransferSettings = $uiOptions;
+			$pk->serverTransferSettings = $ev->getUiOptions();
 			$this->sendDataPacket($pk, false, true);
 
 			return true;

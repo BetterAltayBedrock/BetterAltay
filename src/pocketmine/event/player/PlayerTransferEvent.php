@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace pocketmine\event\player;
 
 use pocketmine\event\Cancellable;
+use pocketmine\network\mcpe\protocol\types\TransferPlayerUIOptions;
 use pocketmine\Player;
 
 class PlayerTransferEvent extends PlayerEvent implements Cancellable{
@@ -33,12 +34,15 @@ class PlayerTransferEvent extends PlayerEvent implements Cancellable{
 	protected $port = 19132;
 	/** @var string */
 	protected $message;
+	/** @var TransferPlayerUIOptions|null */
+	protected $uiOptions;
 
-	public function __construct(Player $player, string $address, int $port, string $message){
+	public function __construct(Player $player, string $address, int $port, string $message, ?TransferPlayerUIOptions $uiOptions = null){
 		$this->player = $player;
 		$this->address = $address;
 		$this->port = $port;
 		$this->message = $message;
+		$this->uiOptions = $uiOptions;
 	}
 
 	public function getAddress() : string{
@@ -63,5 +67,16 @@ class PlayerTransferEvent extends PlayerEvent implements Cancellable{
 
 	public function setMessage(string $message) : void{
 		$this->message = $message;
+	}
+
+	/**
+	 * Returns the settings for the transfer progress screen, or null if the client shows its default screen.
+	 */
+	public function getUiOptions() : ?TransferPlayerUIOptions{
+		return $this->uiOptions;
+	}
+
+	public function setUiOptions(?TransferPlayerUIOptions $uiOptions) : void{
+		$this->uiOptions = $uiOptions;
 	}
 }
