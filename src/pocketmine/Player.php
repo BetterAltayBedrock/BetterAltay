@@ -216,6 +216,7 @@ use pocketmine\network\mcpe\protocol\types\SkinAnimation;
 use pocketmine\network\mcpe\protocol\types\SkinData;
 use pocketmine\network\mcpe\protocol\types\SkinImage;
 use pocketmine\network\mcpe\protocol\types\SpawnSettings;
+use pocketmine\network\mcpe\protocol\types\TransferPlayerUIOptions;
 use pocketmine\network\mcpe\protocol\types\WindowTypes;
 use pocketmine\network\mcpe\protocol\UpdateAbilitiesPacket;
 use pocketmine\network\mcpe\protocol\UpdateAdventureSettingsPacket;
@@ -4243,16 +4244,18 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 	 * @param string $address The IP address or hostname of the destination server
 	 * @param int    $port The destination port, defaults to 19132
 	 * @param string $message Message to show in the console when closing the player
+	 * @param TransferPlayerUIOptions|null $uiOptions Screen shown to the player while the transfer runs, or null for the default screen
 	 *
 	 * @return bool if transfer was successful.
 	 */
-	public function transfer(string $address, int $port = 19132, string $message = "transfer") : bool{
+	public function transfer(string $address, int $port = 19132, string $message = "transfer", ?TransferPlayerUIOptions $uiOptions = null) : bool{
 		$ev = new PlayerTransferEvent($this, $address, $port, $message);
 		$ev->call();
 		if(!$ev->isCancelled()){
 			$pk = new TransferPacket();
 			$pk->address = $ev->getAddress();
 			$pk->port = $ev->getPort();
+			$pk->serverTransferSettings = $uiOptions;
 			$this->sendDataPacket($pk, false, true);
 
 			return true;
