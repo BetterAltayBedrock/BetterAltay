@@ -28,14 +28,14 @@ namespace pocketmine\network\mcpe\protocol;
 use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\protocol\types\Experiments;
 use pocketmine\network\mcpe\protocol\types\resourcepacks\EditorPackType;
-use pocketmine\resourcepacks\ResourcePack;
+use pocketmine\resourcepacks\ResourcePackStackEntry;
 use function count;
 
 class ResourcePackStackPacket extends DataPacket{
 	public const NETWORK_ID = ProtocolInfo::RESOURCE_PACK_STACK_PACKET;
 
 	public bool $mustAccept = false;
-	/** @var ResourcePack[] */
+	/** @var ResourcePackStackEntry[] */
 	public array $resourcePackStack = [];
 	public string $baseGameVersion = ProtocolInfo::MINECRAFT_VERSION_NETWORK;
 	public Experiments $experiments;
