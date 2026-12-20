@@ -60,6 +60,6 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag: ${{ steps.extract_version.outputs.tagversion }}
-          name: "Release ${{ steps.extract_version.outputs.tagversion }}"
+          name: "${{ steps.extract_version.outputs.version }}"
           generateReleaseNotes: true
           artifacts: BetterAltay.phar
