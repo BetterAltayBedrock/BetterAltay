@@ -2661,6 +2661,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 		$pk->hasAchievementsDisabled = true;
 		$pk->time = $this->level->getTime();
 		$pk->eduEditionOffer = 0;
+		$pk->hasEduFeaturesEnabled = true; //required for rendering education items
 		$pk->rainLevel = 0; //TODO: implement these properly
 		$pk->lightningLevel = 0;
 		$pk->commandsEnabled = true;
