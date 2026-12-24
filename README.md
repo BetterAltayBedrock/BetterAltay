@@ -6,7 +6,7 @@
 	<br>
 	This is a fork of <a href="https://github.com/pmmp/PocketMine-MP/tree/3.28.0">PocketMine-MP</a> and <a href="https://github.com/unresolved3169/Altay">Altay</a>.
 	<br><br>
-	<i>This fork was created due to the inactivity of Altay and currently supports Minecraft: Bedrock Edition v26.70</i>
+	<i>This fork was created due to the inactivity of Altay and currently supports Minecraft: Bedrock Edition v27.0</i>
 	<br><br>
 
 <p align="center">
@@ -14,10 +14,10 @@
 		<img src="https://img.shields.io/discord/930544524655202317?color=5865F2&logo=discord&logoColor=white" alt="Discord">
 	</a>
 	<a href="https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-70-changelog">
-		<img src="https://img.shields.io/badge/Minecraft_1.26.70-blue?style=flat-square" alt="Minecraft">
+		<img src="https://img.shields.io/badge/Minecraft_1.27.0-blue?style=flat-square" alt="Minecraft">
 	</a>
 	<a href="https://github.com/Mojang/bedrock-protocol-docs">
-		<img src="https://img.shields.io/badge/protocol-2250-yellow?style=flat-square" alt="Protocol">
+		<img src="https://img.shields.io/badge/protocol-2272-yellow?style=flat-square" alt="Protocol">
 	</a>
 	<a href="https://github.com/BetterAltayBedrock/BetterAltay/releases">
 		<img src="https://img.shields.io/github/v/release/Benedikt05/BetterAltay?color=green&label=Latest%20Release&logo=github" alt="Latest Release">

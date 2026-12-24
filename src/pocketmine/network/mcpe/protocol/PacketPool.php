@@ -177,7 +177,6 @@ class PacketPool{
 		static::registerPacket(new PositionTrackingDBClientRequestPacket());
 		static::registerPacket(new DebugInfoPacket());
 		static::registerPacket(new PacketViolationWarningPacket());
-		static::registerPacket(new MotionPredictionHintsPacket());
 		static::registerPacket(new AnimateEntityPacket());
 		static::registerPacket(new CameraShakePacket());
 		static::registerPacket(new PlayerFogPacket());
@@ -236,6 +235,8 @@ class PacketPool{
 		static::registerPacket(new ClientboundMusicPlaybackFailurePacket());
 		static::registerPacket(new VirtualContainerOpenPacket());
 		static::registerPacket(new VirtualContainerClosePacket());
+		static::registerPacket(new ClientboundPackSettingsRemotePackCatalogPacket());
+		static::registerPacket(new ClientboundShiftCollectionsPacket());
 	}
 
 	/**

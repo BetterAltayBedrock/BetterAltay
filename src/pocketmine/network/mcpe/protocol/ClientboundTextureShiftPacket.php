@@ -22,8 +22,6 @@ class ClientboundTextureShiftPacket extends DataPacket{
 	public string $collectionName;
 	public string $fromStep;
 	public string $toStep;
-	/** @var string[] */
-	public array $allSteps = [];
 	public int $currentLengthTicks;
 	public int $totalLengthTicks;
 	public bool $enabled;
@@ -33,11 +31,6 @@ class ClientboundTextureShiftPacket extends DataPacket{
 		$this->collectionName = $this->getString();
 		$this->fromStep = $this->getString();
 		$this->toStep = $this->getString();
-
-		$count = $this->getUnsignedVarInt();
-		for($i = 0; $i < $count; ++$i){
-			$this->allSteps[] = $this->getString();
-		}
 
 		$this->currentLengthTicks = $this->getUnsignedVarLong();
 		$this->totalLengthTicks = $this->getUnsignedVarLong();
@@ -49,11 +42,6 @@ class ClientboundTextureShiftPacket extends DataPacket{
 		$this->putString($this->collectionName);
 		$this->putString($this->fromStep);
 		$this->putString($this->toStep);
-
-		$this->putUnsignedVarInt(count($this->allSteps));
-		foreach($this->allSteps as $step){
-			$this->putString($step);
-		}
 
 		$this->putUnsignedVarLong($this->currentLengthTicks);
 		$this->putUnsignedVarLong($this->totalLengthTicks);

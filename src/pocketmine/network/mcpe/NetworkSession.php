@@ -56,7 +56,9 @@ use pocketmine\network\mcpe\protocol\ClientboundDataDrivenUIShowScreenPacket;
 use pocketmine\network\mcpe\protocol\ClientboundDataStorePacket;
 use pocketmine\network\mcpe\protocol\ClientboundDebugRendererPacket;
 use pocketmine\network\mcpe\protocol\ClientboundMapItemDataPacket;
+use pocketmine\network\mcpe\protocol\ClientboundShiftCollectionsPacket;
 use pocketmine\network\mcpe\protocol\ClientboundMusicPlaybackFailurePacket;
+use pocketmine\network\mcpe\protocol\ClientboundPackSettingsRemotePackCatalogPacket;
 use pocketmine\network\mcpe\protocol\ClientboundOnlineMusicPlaybackResponsePacket;
 use pocketmine\network\mcpe\protocol\ClientboundTextureShiftPacket;
 use pocketmine\network\mcpe\protocol\ClientboundUpdateSoundDataPacket;
@@ -115,7 +117,6 @@ use pocketmine\network\mcpe\protocol\MobEffectPacket;
 use pocketmine\network\mcpe\protocol\MobEquipmentPacket;
 use pocketmine\network\mcpe\protocol\ModalFormRequestPacket;
 use pocketmine\network\mcpe\protocol\ModalFormResponsePacket;
-use pocketmine\network\mcpe\protocol\MotionPredictionHintsPacket;
 use pocketmine\network\mcpe\protocol\MoveActorAbsolutePacket;
 use pocketmine\network\mcpe\protocol\MoveActorDeltaPacket;
 use pocketmine\network\mcpe\protocol\MovePlayerPacket;
@@ -792,10 +793,6 @@ abstract class NetworkSession{
 		return false;
 	}
 
-	public function handleMotionPredictionHints(MotionPredictionHintsPacket $packet) : bool{
-		return false;
-	}
-
 	public function handleAnimateEntity(AnimateEntityPacket $packet) : bool{
 		return false;
 	}
@@ -1029,6 +1026,14 @@ abstract class NetworkSession{
 	}
 
 	public function handleVirtualContainerClose(VirtualContainerClosePacket $packet) : bool{
+		return false;
+	}
+
+	public function handleClientboundPackSettingsRemotePackCatalog(ClientboundPackSettingsRemotePackCatalogPacket $packet) : bool{
+		return false;
+	}
+
+	public function handleClientboundShiftCollections(ClientboundShiftCollectionsPacket $packet) : bool{
 		return false;
 	}
 

@@ -33,7 +33,6 @@ use pocketmine\network\mcpe\NetworkBinaryStream;
 use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\utils\AssumptionFailedError;
 use pocketmine\utils\Binary;
-use pocketmine\utils\BinaryStream;
 use UnexpectedValueException;
 use function assert;
 use function get_class;
@@ -49,10 +48,8 @@ use const ZLIB_ENCODING_RAW;
 class BatchPacket extends DataPacket{
 	public const NETWORK_ID = 0xfe;
 
-	/** @var string */
-	public $payload = "";
-	/** @var int */
-	protected $compressionLevel = 7;
+	public string $payload = "";
+	protected int $compressionLevel = 7;
 
 	/**
 	 * Just use false for packets that go before selecting the compression type and setting
@@ -69,21 +66,23 @@ class BatchPacket extends DataPacket{
 		return true;
 	}
 
-	protected function decodeHeader(){
+	protected function decodeHeader() : void{
 		$pid = $this->getByte();
 		assert($pid === static::NETWORK_ID);
 	}
 
-	protected function decodePayload(){
+	protected function decodePayload() : void{
 		try{
 			if($this->enableCompression){
 				$compressionType = $this->getByte();
 				$data = $this->getRemaining();
-				if($compressionType == CompressionAlgorithm::ZLIB){
+				if($compressionType === CompressionAlgorithm::ZLIB){
 					$this->payload = zlib_decode($data, 1024 * 1024 * 2);
-				}else if($compressionType == CompressionAlgorithm::SNAPPY){
+				}else if($compressionType === CompressionAlgorithm::SNAPPY){
 					throw new AssumptionFailedError("SNAPPY unsupported");
-				}else if($compressionType == CompressionAlgorithm::NONE){
+				}else if($compressionType === CompressionAlgorithm::ZSTD){
+					throw new AssumptionFailedError("ZSTD unsupported");
+				}else if($compressionType === CompressionAlgorithm::NONE){
 					$this->payload = $data;
 				}else{
 					throw new AssumptionFailedError("Invalid compression type");
@@ -96,11 +95,11 @@ class BatchPacket extends DataPacket{
 		}
 	}
 
-	protected function encodeHeader(){
+	protected function encodeHeader() : void{
 		$this->putByte(static::NETWORK_ID);
 	}
 
-	protected function encodePayload(){
+	protected function encodePayload() : void{
 		if($this->enableCompression){
 			$this->putByte(CompressionAlgorithm::ZLIB);
 			$encoded = zlib_encode($this->payload, ZLIB_ENCODING_RAW, $this->compressionLevel);
@@ -114,9 +113,11 @@ class BatchPacket extends DataPacket{
 	}
 
 	/**
+	 * @param DataPacket $packet
+	 *
 	 * @return void
 	 */
-	public function addPacket(DataPacket $packet){
+	public function addPacket(DataPacket $packet) : void{
 		if(!$packet->canBeBatched()){
 			throw new InvalidArgumentException(get_class($packet) . " cannot be put inside a BatchPacket");
 		}
@@ -131,7 +132,7 @@ class BatchPacket extends DataPacket{
 	 * @return Generator
 	 * @phpstan-return Generator<int, string, void, void>
 	 */
-	public function getPackets(){
+	public function getPackets() : Generator{
 		$stream = new NetworkBinaryStream($this->payload);
 		$count = 0;
 		while(!$stream->feof()){
@@ -147,9 +148,11 @@ class BatchPacket extends DataPacket{
 	}
 
 	/**
+	 * @param int $level
+	 *
 	 * @return void
 	 */
-	public function setCompressionLevel(int $level){
+	public function setCompressionLevel(int $level) : void{
 		$this->compressionLevel = $level;
 	}
 
