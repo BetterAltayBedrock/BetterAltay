@@ -237,6 +237,7 @@ class PacketPool{
 		static::registerPacket(new VirtualContainerClosePacket());
 		static::registerPacket(new ClientboundPackSettingsRemotePackCatalogPacket());
 		static::registerPacket(new ClientboundShiftCollectionsPacket());
+		static::registerPacket(new ClientboundAttributeLayerSyncPacket());
 	}
 
 	/**
