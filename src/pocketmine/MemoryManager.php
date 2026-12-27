@@ -57,7 +57,7 @@ use function mkdir;
 use function preg_match;
 use function print_r;
 use function round;
-use function spl_object_hash;
+use function spl_object_id;
 use function sprintf;
 use function strlen;
 use function substr;
@@ -338,7 +338,6 @@ class MemoryManager{
 				}
 
 				if(!$property->isPublic()){
-					$property->setAccessible(true);
 				}
 
 				$staticCount++;
@@ -429,7 +428,6 @@ class MemoryManager{
 							}
 						}
 						if(!$property->isPublic()){
-							$property->setAccessible(true);
 						}
 
 						$info["properties"][$name] = self::continueDump($property->getValue($object), $objects, $refCounts, 0, $maxNesting, $maxStringSize);
@@ -472,7 +470,7 @@ class MemoryManager{
 		--$maxNesting;
 
 		if(is_object($from)){
-			if(!isset($objects[$hash = spl_object_hash($from)])){
+			if(!isset($objects[$hash = spl_object_id($from)])){
 				$objects[$hash] = $from;
 				$refCounts[$hash] = 0;
 			}

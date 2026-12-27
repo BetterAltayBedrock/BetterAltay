@@ -117,6 +117,7 @@ use pocketmine\Server;
 use pocketmine\timings\Timings;
 use pocketmine\timings\TimingsHandler;
 use pocketmine\utils\Random;
+use pocketmine\utils\Utils;
 use pocketmine\utils\UUID;
 use ReflectionClass;
 use function abs;
@@ -132,7 +133,6 @@ use function is_a;
 use function is_array;
 use function is_infinite;
 use function is_nan;
-use function lcg_value;
 use function reset;
 use function sin;
 use const M_PI_2;
@@ -1695,7 +1695,7 @@ abstract class Entity extends Location implements Metadatable, EntityIds{
 				$direction = Vector3::SIDE_SOUTH;
 			}
 
-			$force = lcg_value() * 0.2 + 0.1;
+			$force = Utils::randomFloat() * 0.2 + 0.1;
 
 			if($direction === Vector3::SIDE_WEST){
 				$this->motion->x = -$force;
@@ -2532,7 +2532,7 @@ abstract class Entity extends Location implements Metadatable, EntityIds{
 	 * @param float      $pitch
 	 * @param array|null $targets
 	 */
-	public function playSound(string $sound, float $volume = 1.0, float $pitch = 1.0, array $targets = null) : void{
+	public function playSound(string $sound, float $volume = 1.0, float $pitch = 1.0, ?array $targets = null) : void{
 		$this->level->addSound(new PlaySound($this, $sound, $volume, $pitch), $targets ?? null);
 	}
 
@@ -2541,7 +2541,7 @@ abstract class Entity extends Location implements Metadatable, EntityIds{
 	 * @param bool       $stopAll
 	 * @param array|null $targets
 	 */
-	public function stopSound(string $sound, bool $stopAll = false, array $targets = null) : void{
+	public function stopSound(string $sound, bool $stopAll = false, ?array $targets = null) : void{
 		$pk = new StopSoundPacket();
 		$pk->soundName = $sound;
 		$pk->stopAll = $stopAll;

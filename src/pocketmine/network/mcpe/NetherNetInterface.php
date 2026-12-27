@@ -23,153 +23,168 @@ declare(strict_types=1);
 
 namespace pocketmine\network\mcpe;
 
+use BetterAltay\Nethernet\CloseReason;
+use BetterAltay\Network\Transport\NetherNet\Identity\NetherNetIdentityFile;
+use BetterAltay\Network\Transport\NetherNet\NetherNetAnnouncement;
+use BetterAltay\Network\Transport\NetherNet\NetherNetConfiguration;
+use BetterAltay\Network\Transport\NetherNet\NetherNetEventListener;
+use BetterAltay\Network\Transport\NetherNet\NetherNetServer;
+use BetterAltay\Network\Transport\NetherNet\Settings\NetherNetProperty;
+use BetterAltay\Network\Transport\NetherNet\Settings\NetherNetXboxAudience;
+use BetterAltay\Network\Transport\NetherNet\Settings\NetherNetXboxConfiguration;
+use BetterAltay\Network\SocketAddress;
+use InvalidArgumentException;
 use pocketmine\event\player\PlayerCreationEvent;
 use pocketmine\network\AdvancedSourceInterface;
 use pocketmine\network\mcpe\protocol\BatchPacket;
 use pocketmine\network\mcpe\protocol\DataPacket;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
-use pocketmine\nethernet\identity\PeerIdentity;
-use pocketmine\nethernet\identity\SelfSignedIdentityProvider;
-use pocketmine\nethernet\identity\ServerIdentity;
-use pocketmine\nethernet\info\GameType;
-use pocketmine\nethernet\info\MutableServerInfoProvider;
-use pocketmine\nethernet\info\ServerInfo;
-use pocketmine\nethernet\protocol\DisconnectReason;
-use pocketmine\nethernet\protocol\Reliability;
-use pocketmine\nethernet\server\NetherNetServer;
-use pocketmine\nethernet\server\ServerConfiguration;
-use pocketmine\nethernet\server\ServerEventListener;
-use pocketmine\nethernet\server\ServerState;
-use pocketmine\nethernet\signaling\http\HttpSignaling;
-use pocketmine\nethernet\signaling\lan\LanSignaling;
-use pocketmine\nethernet\utils\InternetAddress;
 use pocketmine\network\Network;
+use pocketmine\network\NetworkInterfaceStartException;
 use pocketmine\Player;
 use pocketmine\Server;
 use pocketmine\snooze\SleeperNotifier;
 use Throwable;
+use function array_column;
+use function array_slice;
 use function base64_encode;
-use function file_get_contents;
-use function file_put_contents;
+use function count;
+use function explode;
 use function get_class;
-use function is_file;
-use function is_string;
-use function microtime;
-use function random_int;
-use function spl_object_hash;
+use function implode;
+use function max;
+use function spl_object_id;
 use function substr;
-use function usleep;
-use const PTHREADS_INHERIT_CONSTANTS;
+use function trim;
 
 /**
- * Bridges the server's network layer to the NetherNet (WebRTC DataChannel) transport used by console clients and by
- * join-by-address on any client with NetherNet support.
+ * Bridges the server's network layer to the NetherNet (WebRTC DataChannel) transport that the game connects with.
  *
  * The MCPE layer framing is the same as on the RakLib path, except that NetherNet messages carry the batch payload
  * without the leading 0xFE game-packet ID, so it is added back before handing packets to BatchPacket.
  */
-class NetherNetInterface implements AdvancedSourceInterface, ServerEventListener{
+class NetherNetInterface implements AdvancedSourceInterface, NetherNetEventListener{
 
 	private const MCPE_RAKNET_PACKET_ID = "\xfe";
 
-	/** Seconds to keep ticking during shutdown so disconnects can flush to clients. */
-	private const SHUTDOWN_FLUSH_TIMEOUT = 3.0;
+	public const EXTENSION_NAME = "nethernet";
 
-	/** How often the ticker thread wakes the main thread to tick the transport, in milliseconds. */
-	private const TICK_INTERVAL_MS = 10;
+	/** Keeps the account that publishes the server on Xbox Live signed in */
+	private const XBOX_TOKEN_FILE_NAME = "nethernet-xbox.token";
+
+	private const MAX_ADVERTISED_ADDRESSES = 4;
+
+	/** The game only announces survival, creative and adventure. */
+	private const MAX_ANNOUNCED_GAMEMODE = Player::ADVENTURE;
+
+	/** Seconds an address is refused after one of its packets caused an error. */
+	private const ERROR_BLOCK_SECONDS = 5;
+
+	/** How much of a packet that caused an error goes to the log. */
+	private const MAX_LOGGED_BYTES = 4096;
 
 	/** @var Server */
 	private $server;
 	/** @var Network|null */
 	private $network = null;
 
-	/** @var NetherNetServer */
-	private $nethernet;
-	/** @var MutableServerInfoProvider */
-	private $infoProvider;
+	/** @var NetherNetServer|null Until the start there is none */
+	private $transport = null;
 	/** @var SleeperNotifier */
 	private $sleeper;
-	/** @var NetherNetTickerThread|null */
-	private $ticker = null;
 
 	/** @var Player[] sessionId => player */
 	private $players = [];
-	/** @var int[] session id by player object hash */
+	/** @var int[] session id by player object id */
 	private $identifiers = [];
 	/** @var int[] */
 	private $identifiersACK = [];
 
 	public function __construct(Server $server){
 		$this->server = $server;
-		$this->infoProvider = new MutableServerInfoProvider();
 		$this->sleeper = new SleeperNotifier();
+	}
 
-		$advertised = [];
-		foreach((array) $this->server->getProperty("network.nethernet.advertised-addresses", []) as $address){
-			if(is_string($address) && $address !== ""){
-				$advertised[] = $address;
-			}
+	private function readConfiguration() : NetherNetConfiguration{
+		$ip = $this->server->getIp();
+		//players who join by address enter this port
+		$signalingPort = $this->server->getConfigInt(NetherNetProperty::SignalingPort->value);
+		$sessionPort = $this->server->getConfigInt(NetherNetProperty::SessionPort->value);
+		if($sessionPort <= 0 && !(bool) $this->server->getProperty(RakLibInterface::PROPERTY_ENABLED, false)){
+			$sessionPort = $this->server->getPort();
 		}
 
-		$configuration = new ServerConfiguration(
-			identityProvider: new SelfSignedIdentityProvider($this->loadOrCreateIdentity()),
-			logger: $this->server->getLogger(),
-			advertisedAddresses: $advertised !== [] ? $advertised : null
+		return new NetherNetConfiguration(
+			signalingAddress: (string) new SocketAddress($ip, $signalingPort > 0 ? $signalingPort : $this->server->getPort()),
+			sessionAddress: (string) new SocketAddress($ip, max(0, $sessionPort)),
+			identityKey: $this->loadOrCreateIdentity(),
+			isLanDiscoveryEnabled: $this->server->getConfigBool(NetherNetProperty::Lan->value),
+			networkId: $this->server->getConfigString(NetherNetProperty::NetworkId->value),
+			advertisedAddresses: $this->readAdvertisedAddresses(),
+			joinRatePerAddress: $this->server->getConfigInt(NetherNetProperty::JoinRatePerAddress->value),
+			joinRateTotal: $this->server->getConfigInt(NetherNetProperty::JoinRateTotal->value),
+			isDebugEnabled: \pocketmine\DEBUG > 1,
+			xbox: $this->server->getConfigBool(NetherNetProperty::Xbox->value) ? $this->readXboxConfiguration() : null
 		);
-		$this->nethernet = NetherNetServer::create($configuration, $this);
+	}
 
-		$signalingPort = (int) $this->server->getProperty("network.nethernet.signaling-port", 0);
-		if($signalingPort <= 0){
-			$signalingPort = $this->server->getPort();
+	private function readXboxConfiguration() : NetherNetXboxConfiguration{
+		$name = $this->server->getConfigString(NetherNetProperty::XboxAudience->value);
+		$audience = NetherNetXboxAudience::tryFrom($name);
+		if($audience === null){
+			throw new InvalidArgumentException(NetherNetProperty::XboxAudience->value . " in server.properties cannot be \"$name\". Use one of: " . implode(", ", array_column(NetherNetXboxAudience::cases(), "value")));
 		}
-		//clients joining by address send their SDP offer to the port they entered
-		$this->nethernet->addSignaling(new HttpSignaling(
-			new InternetAddress($this->server->getIp(), $signalingPort, 4),
-			infoProvider: $this->infoProvider
-		));
 
-		if((bool) $this->server->getProperty("network.nethernet.lan-discovery", true)){
-			$networkId = (int) $this->server->getProperty("network.nethernet.network-id", 0);
-			if($networkId === 0){
-				$networkId = random_int(1, PHP_INT_MAX);
-			}
-			$this->nethernet->addSignaling(new LanSignaling($this->infoProvider, $networkId), optional: true);
-		}
+		return new NetherNetXboxConfiguration($audience, $this->server->getIp(), $this->server->getDataPath() . self::XBOX_TOKEN_FILE_NAME);
 	}
 
 	/**
-	 * Loads the persistent server identity used to sign the DTLS fingerprint, or generates a new one. A stable
-	 * identity lets clients cache the server's public key between sessions.
+	 * @return string[]
+	 * @phpstan-return list<string>
 	 */
-	private function loadOrCreateIdentity() : ServerIdentity{
-		$path = $this->server->getDataPath() . "nethernet-identity.pem";
-		if(is_file($path)){
-			$pem = file_get_contents($path);
-			if(is_string($pem) && $pem !== ""){
-				try{
-					return ServerIdentity::fromPrivateKeyPem($pem);
-				}catch(Throwable $e){
-					$this->server->getLogger()->error("Could not load the NetherNet identity from $path: " . $e->getMessage());
-				}
+	private function readAdvertisedAddresses() : array{
+		$addresses = [];
+		foreach(explode(NetherNetProperty::LIST_SEPARATOR, $this->server->getConfigString(NetherNetProperty::AdvertisedAddresses->value)) as $address){
+			$address = trim($address);
+			if($address !== ""){
+				$addresses[] = $address;
 			}
 		}
-
-		$identity = ServerIdentity::generate();
-		if(@file_put_contents($path, $identity->exportPrivateKeyPem()) === false){
-			$this->server->getLogger()->warning("Could not save the NetherNet identity to $path; it will change on every restart");
+		if(count($addresses) > self::MAX_ADVERTISED_ADDRESSES){
+			$this->server->getLogger()->warning("Only the first " . self::MAX_ADVERTISED_ADDRESSES . " addresses of " . NetherNetProperty::AdvertisedAddresses->value . " are used");
 		}
 
-		return $identity;
+		return array_slice($addresses, 0, self::MAX_ADVERTISED_ADDRESSES);
+	}
+
+	/**
+	 * Loads the persistent identity of the server, or generates a new one. A stable identity lets clients cache the
+	 * server's public key between sessions.
+	 */
+	private function loadOrCreateIdentity() : string{
+		$file = new NetherNetIdentityFile($this->server->getDataPath());
+		$key = $file->loadOrCreate();
+		if(!$file->isSaved()){
+			$this->server->getLogger()->warning("Could not save the NetherNet identity to " . $file->getPath() . "; it will change on every restart");
+		}
+
+		return $key;
 	}
 
 	public function start(){
-		$this->nethernet->start();
-
+		if($this->server->getProperty(NetherNetProperty::OLD_SECTION) !== null){
+			$this->server->getLogger()->notice("The section " . NetherNetProperty::OLD_SECTION . " of pocketmine.yml is no longer used and can be deleted: its settings are now in server.properties");
+		}
 		$this->server->getTickSleeper()->addNotifier($this->sleeper, function() : void{
 			$this->process();
 		});
-		$this->ticker = new NetherNetTickerThread($this->sleeper, self::TICK_INTERVAL_MS);
-		$this->ticker->start(PTHREADS_INHERIT_CONSTANTS); //HACK: MainLogger needs constants for exception logging
+		try{
+			$this->transport = new NetherNetServer($this->readConfiguration(), $this, $this->sleeper, $this->server->getLogger());
+			$this->transport->start();
+		}catch(Throwable $e){
+			$this->server->getTickSleeper()->removeNotifier($this->sleeper);
+			throw new NetworkInterfaceStartException("The NetherNet transport cannot start: " . $e->getMessage(), 0, $e);
+		}
 	}
 
 	public function setNetwork(Network $network){
@@ -178,7 +193,7 @@ class NetherNetInterface implements AdvancedSourceInterface, ServerEventListener
 
 	/**
 	 * NetherNet sessions are already encrypted and authenticated by the transport: WebRTC runs over DTLS, and the
-	 * server's fingerprint is signed with the identity from nethernet-identity.pem, which the client verifies.
+	 * server's fingerprint is signed with the identity of the server, which the client verifies.
 	 * Clients on this transport do not answer the Minecraft-layer handshake, so asking for it would stall the login.
 	 */
 	public function isTransportEncrypted() : bool{
@@ -186,49 +201,35 @@ class NetherNetInterface implements AdvancedSourceInterface, ServerEventListener
 	}
 
 	public function process() : void{
-		$this->nethernet->tick();
+		$this->transport?->processEvents();
 	}
 
 	public function close(Player $player, string $reason = "unknown reason"){
-		if(isset($this->identifiers[$h = spl_object_hash($player)])){
+		if(isset($this->identifiers[$h = spl_object_id($player)])){
 			$sessionId = $this->identifiers[$h];
 			unset($this->players[$sessionId], $this->identifiersACK[$sessionId], $this->identifiers[$h]);
-			$this->nethernet->closeSession($sessionId, DisconnectReason::SERVER_DISCONNECT);
+			$this->transport?->closeSession($sessionId);
 		}
 	}
 
+	/**
+	 * Lets the disconnects already queued for clients flush out before it tears the transport down.
+	 */
 	public function shutdown(){
-		if($this->ticker !== null){
-			$this->ticker->shutdown();
-			$this->ticker = null;
-		}
 		$this->server->getTickSleeper()->removeNotifier($this->sleeper);
-
-		//let the disconnects already queued for clients flush out before tearing the transport down
-		$this->nethernet->initiateShutdown();
-		$start = microtime(true);
-		while($this->nethernet->getState() !== ServerState::STOPPED && (microtime(true) - $start) < self::SHUTDOWN_FLUSH_TIMEOUT){
-			usleep(10000);
-			$this->nethernet->tick();
-		}
-		$this->nethernet->shutdown();
+		$this->transport?->stop();
 	}
 
 	public function emergencyShutdown(){
-		if($this->ticker !== null){
-			$this->ticker->shutdown();
-			$this->ticker = null;
-		}
-		$this->server->getTickSleeper()->removeNotifier($this->sleeper);
-		$this->nethernet->shutdown();
+		$this->shutdown();
 	}
 
 	public function blockAddress(string $address, int $timeout = 300){
-		$this->nethernet->blockAddress($address, $timeout);
+		$this->transport?->blockAddress($address, $timeout < 0 ? null : $timeout);
 	}
 
 	public function unblockAddress(string $address){
-		$this->nethernet->unblockAddress($address);
+		$this->transport?->unblockAddress($address);
 	}
 
 	public function sendRawPacket(string $address, int $port, string $payload){
@@ -237,16 +238,15 @@ class NetherNetInterface implements AdvancedSourceInterface, ServerEventListener
 
 	public function setName(string $name){
 		$info = $this->server->getQueryInformation();
-		$this->infoProvider->setServerInfo(new ServerInfo(
+		$gamemode = $this->server->getGamemode();
+		$this->transport?->announce(new NetherNetAnnouncement(
 			serverName: $info->getServerName(),
-			protocol: ProtocolInfo::CURRENT_PROTOCOL,
+			worldName: $info->getWorld(),
 			gameVersion: ProtocolInfo::MINECRAFT_VERSION_NETWORK,
-			levelName: $info->getWorld(),
-			gameType: GameType::tryFrom($this->server->getGamemode()) ?? GameType::SURVIVAL,
+			protocol: ProtocolInfo::CURRENT_PROTOCOL,
 			playerCount: $info->getPlayerCount(),
 			maxPlayerCount: $info->getMaxPlayerCount(),
-			acceptsOnlineAuth: true,
-			acceptsSelfSignedAuth: !$this->server->getOnlineMode()
+			gameType: $gamemode <= self::MAX_ANNOUNCED_GAMEMODE ? $gamemode : Player::SURVIVAL
 		));
 	}
 
@@ -254,7 +254,7 @@ class NetherNetInterface implements AdvancedSourceInterface, ServerEventListener
 	 * @return int|null
 	 */
 	public function putPacket(Player $player, DataPacket $packet, bool $needACK = false, bool $immediate = true){
-		if(isset($this->identifiers[$h = spl_object_hash($player)])){
+		if(isset($this->identifiers[$h = spl_object_id($player)])){
 			$sessionId = $this->identifiers[$h];
 			if(!$packet->isEncoded){
 				$packet->encode();
@@ -267,7 +267,7 @@ class NetherNetInterface implements AdvancedSourceInterface, ServerEventListener
 				$buffer = $cipher !== null ? $cipher->encrypt($buffer) : $buffer;
 
 				$receiptId = $needACK ? $this->identifiersACK[$sessionId]++ : null;
-				$this->nethernet->sendPacket($sessionId, $buffer, Reliability::RELIABLE, $receiptId);
+				$this->transport?->sendMessage($sessionId, $buffer);
 				if(!$player->isFirstBatchConfigSequenceCompleted()){
 					$player->setFirstBatchConfigSequenceCompleted(true);
 				}
@@ -281,8 +281,8 @@ class NetherNetInterface implements AdvancedSourceInterface, ServerEventListener
 		return null;
 	}
 
-	public function onSessionOpen(int $sessionId, string $networkId, InternetAddress $address, ?string $clientAddress, ?PeerIdentity $identity) : void{
-		$ev = new PlayerCreationEvent($this, Player::class, Player::class, $clientAddress ?? $address->ip, $address->port);
+	public function onSessionOpen(int $sessionId, string $address, int $port, ?string $publicKey) : void{
+		$ev = new PlayerCreationEvent($this, Player::class, Player::class, $address, $port);
 		$ev->call();
 		$class = $ev->getPlayerClass();
 
@@ -293,70 +293,80 @@ class NetherNetInterface implements AdvancedSourceInterface, ServerEventListener
 		$player = new $class($this, $ev->getAddress(), $ev->getPort());
 
 		/*
-		 * The session only exists because the client proved this key to the transport (its identity assertion is signed
-		 * by it and covers the connection's DTLS fingerprint), so it identifies the connection. The login is checked
-		 * against it, which is what makes skipping the Minecraft-layer handshake safe.
+		 * The transport checked that this key signed the DTLS fingerprint of the connection, so it identifies the
+		 * connection. The login is checked against it, which is what makes skipping the Minecraft-layer handshake safe.
 		 */
-		$player->setTransportIdentityKey(new NetherNetIdentityKey($identity?->publicKey));
+		$player->setTransportIdentityKey(new NetherNetIdentityKey($publicKey));
 
 		$this->players[$sessionId] = $player;
 		$this->identifiersACK[$sessionId] = 0;
-		$this->identifiers[spl_object_hash($player)] = $sessionId;
+		$this->identifiers[spl_object_id($player)] = $sessionId;
 		$this->server->addPlayer($player);
 	}
 
-	public function onSessionClose(int $sessionId, DisconnectReason $reason) : void{
+	public function onSessionClose(int $sessionId, CloseReason $reason) : void{
 		if(isset($this->players[$sessionId])){
 			$player = $this->players[$sessionId];
-			unset($this->players[$sessionId], $this->identifiersACK[$sessionId], $this->identifiers[spl_object_hash($player)]);
-			$player->close($player->getLeaveMessage(), $reason->getMessage());
+			unset($this->players[$sessionId], $this->identifiersACK[$sessionId], $this->identifiers[spl_object_id($player)]);
+			$player->close($player->getLeaveMessage(), self::describeCloseReason($reason));
 		}
 	}
 
-	public function canAcceptPackets() : bool{
-		return true;
+	private static function describeCloseReason(CloseReason $reason) : string{
+		return match($reason){
+			CloseReason::Local => "server disconnect",
+			CloseReason::Remote => "client disconnect",
+			CloseReason::TimedOut => "timeout",
+			CloseReason::Unreachable, CloseReason::HandshakeFailed, CloseReason::SignalingFailed => "connection failed",
+			CloseReason::IdentityRejected => "identity rejected",
+			CloseReason::ProtocolViolation => "bad data received",
+			CloseReason::Overloaded => "too much data queued",
+			CloseReason::RuntimeShutdown => "server shutdown"
+		};
 	}
 
-	public function onPacketReceive(int $sessionId, string $payload, Reliability $reliability) : void{
+	public function onMessageReceive(int $sessionId, string $message) : void{
 		if(isset($this->players[$sessionId])){
 			//get this now for blocking in case the player was closed before the exception was raised
 			$player = $this->players[$sessionId];
 
 			try{
-				if($payload !== ""){
+				if($message !== ""){
 					$cipher = $player->getCipher();
-					$buffer = $cipher !== null ? $cipher->decrypt($payload) : $payload;
+					$buffer = $cipher !== null ? $cipher->decrypt($message) : $message;
 
 					$pk = new BatchPacket(self::MCPE_RAKNET_PACKET_ID . $buffer);
 					$player->handleDataPacket($pk);
 				}
 			}catch(Throwable $e){
 				$logger = $this->server->getLogger();
-				$logger->debug("Packet " . (isset($pk) ? get_class($pk) : "unknown") . ": " . base64_encode($payload));
-				$logger->logException($e);
+				$logger->debug("Packet " . (isset($pk) ? get_class($pk) : "unknown") . ": " . base64_encode(substr($message, 0, self::MAX_LOGGED_BYTES)));
+				if($player->loggedIn){
+					$logger->logException($e);
+				}else{
+					//anybody can cause these, so they do not get to fill the log
+					$logger->debug("Bad packet from " . $player->getAddress() . " before the login: " . $e->getMessage());
+				}
 
-				if((bool) $this->server->internalErrorKick === false){
+				//nothing can be sent to who did not log in yet
+				if((bool) $this->server->internalErrorKick === false && $player->loggedIn){
 					$player->sendMessage("Internal server error");
 				}else{
 					$address = $player->getAddress();
 					$player->close($player->getLeaveMessage(), "Internal server error");
-					$this->nethernet->blockAddress($address, 5);
+					$this->transport?->blockAddress($address, self::ERROR_BLOCK_SECONDS);
 				}
 			}
 		}
 	}
 
-	public function onPacketAck(int $sessionId, int $receiptId) : void{
-
+	public function onTrafficMeasure(int $bytesSent, int $bytesReceived) : void{
+		$this->network?->addStatistics($bytesSent, $bytesReceived);
 	}
 
-	public function onBandwidthStatsUpdate(int $bytesSentDiff, int $bytesReceivedDiff) : void{
-		$this->network?->addStatistics($bytesSentDiff, $bytesReceivedDiff);
-	}
-
-	public function onPingMeasure(int $sessionId, int $pingMs) : void{
+	public function onPingMeasure(int $sessionId, int $pingMilliseconds) : void{
 		if(isset($this->players[$sessionId])){
-			$this->players[$sessionId]->updatePing($pingMs);
+			$this->players[$sessionId]->updatePing($pingMilliseconds);
 		}
 	}
 }

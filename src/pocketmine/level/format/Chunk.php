@@ -807,7 +807,7 @@ class Chunk{
 	 *
 	 * @param bool $allowEmpty Whether to check if the chunk is empty, and if so replace it with an empty stub
 	 */
-	public function setSubChunk(int $y, SubChunkInterface $subChunk = null, bool $allowEmpty = false) : bool{
+	public function setSubChunk(int $y, ?SubChunkInterface $subChunk = null, bool $allowEmpty = false) : bool{
 		if($y < 0 or $y >= $this->height){
 			return false;
 		}

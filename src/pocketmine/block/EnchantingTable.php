@@ -39,7 +39,7 @@ class EnchantingTable extends Transparent{
 		$this->meta = $meta;
 	}
 
-	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, Player $player = null) : bool{
+	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, ?Player $player = null) : bool{
 		$this->getLevelNonNull()->setBlock($blockReplace, $this, true, true);
 
 		Tile::createTile(Tile::ENCHANT_TABLE, $this->getLevelNonNull(), TileEnchantTable::createNBT($this, $face, $item, $player));
@@ -67,7 +67,7 @@ class EnchantingTable extends Transparent{
 		return TieredTool::TIER_WOODEN;
 	}
 
-	public function onActivate(Item $item, Player $player = null) : bool{
+	public function onActivate(Item $item, ?Player $player = null) : bool{
 		if($player instanceof Player){
 			//TODO lock
 

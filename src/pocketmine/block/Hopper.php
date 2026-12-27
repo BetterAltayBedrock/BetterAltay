@@ -60,7 +60,7 @@ class Hopper extends Transparent{
 		return "Hopper";
 	}
 
-	public function onActivate(Item $item, Player $player = null) : bool{
+	public function onActivate(Item $item, ?Player $player = null) : bool{
 		if($player instanceof Player){
 			$hopper = $this->getLevel()->getTile($this);
 			if($hopper instanceof TileHopper){
@@ -76,7 +76,7 @@ class Hopper extends Transparent{
 		return true;
 	}
 
-	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, Player $player = null) : bool{
+	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, ?Player $player = null) : bool{
 		static $faces = [
 			0 => Vector3::SIDE_DOWN,
 			1 => Vector3::SIDE_DOWN, // Not used

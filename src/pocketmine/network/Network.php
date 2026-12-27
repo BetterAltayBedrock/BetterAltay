@@ -31,7 +31,7 @@ use pocketmine\event\server\NetworkInterfaceRegisterEvent;
 use pocketmine\event\server\NetworkInterfaceUnregisterEvent;
 use pocketmine\network\mcpe\protocol\PacketPool;
 use pocketmine\Server;
-use function spl_object_hash;
+use function spl_object_id;
 
 class Network{
 
@@ -126,7 +126,7 @@ class Network{
 		$ev->call();
 		if(!$ev->isCancelled()){
 			$interface->start();
-			$this->interfaces[$hash = spl_object_hash($interface)] = $interface;
+			$this->interfaces[$hash = spl_object_id($interface)] = $interface;
 			if($interface instanceof AdvancedSourceInterface){
 				$this->advancedInterfaces[$hash] = $interface;
 				$interface->setNetwork($this);
@@ -140,7 +140,7 @@ class Network{
 	 */
 	public function unregisterInterface(SourceInterface $interface){
 		(new NetworkInterfaceUnregisterEvent($interface))->call();
-		unset($this->interfaces[$hash = spl_object_hash($interface)], $this->advancedInterfaces[$hash]);
+		unset($this->interfaces[$hash = spl_object_id($interface)], $this->advancedInterfaces[$hash]);
 	}
 
 	/**

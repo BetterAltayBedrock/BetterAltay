@@ -239,6 +239,7 @@ use pocketmine\tile\Tile;
 use pocketmine\timings\Timings;
 use pocketmine\utils\AssumptionFailedError;
 use pocketmine\utils\TextFormat;
+use pocketmine\utils\Utils;
 use pocketmine\utils\UUID;
 use RuntimeException;
 use UnexpectedValueException;
@@ -263,14 +264,13 @@ use function is_object;
 use function is_string;
 use function json_encode;
 use function json_last_error_msg;
-use function lcg_value;
 use function max;
 use function mb_strlen;
 use function microtime;
 use function min;
 use function preg_match;
 use function round;
-use function spl_object_hash;
+use function spl_object_id;
 use function sprintf;
 use function sqrt;
 use function strlen;
@@ -764,7 +764,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 		return $this->lineHeight ?? 7;
 	}
 
-	public function setScreenLineHeight(int $height = null){
+	public function setScreenLineHeight(?int $height = null){
 		if($height !== null and $height < 1){
 			throw new InvalidArgumentException("Line height must be at least 1");
 		}
@@ -877,7 +877,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 		return $this->perm->hasPermission($name);
 	}
 
-	public function addAttachment(Plugin $plugin, string $name = null, bool $value = null) : PermissionAttachment{
+	public function addAttachment(Plugin $plugin, ?string $name = null, ?bool $value = null) : PermissionAttachment{
 		return $this->perm->addAttachment($plugin, $name, $value);
 	}
 
@@ -1144,7 +1144,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 		$this->commandPermission = $commandPermission;
 	}
 
-	public function changeDimension(int $dimension, Vector3 $position = null, bool $respawn = false) : void{
+	public function changeDimension(int $dimension, ?Vector3 $position = null, bool $respawn = false) : void{
 		$pk = new ChangeDimensionPacket();
 		$pk->dimension = $dimension;
 		$pk->position = $position ?? $this;
@@ -1200,7 +1200,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 	/**
 	 * @return void
 	 */
-	protected function unloadChunk(int $x, int $z, Level $level = null){
+	protected function unloadChunk(int $x, int $z, ?Level $level = null){
 		$level = $level ?? $this->level;
 		$index = Level::chunkHash($x, $z);
 		if(isset($this->usedChunks[$index])){
@@ -2938,7 +2938,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 
 				$tile = $this->level->getTile($pos);
 				if($tile instanceof ItemFrame and $tile->hasItem()){
-					if(lcg_value() <= $tile->getItemDropChance()){
+					if(Utils::randomFloat() <= $tile->getItemDropChance()){
 						$this->level->dropItem($tile->getBlock(), $tile->getItem());
 					}
 					$tile->setItem();
@@ -4861,7 +4861,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 	 *
 	 * @return void
 	 */
-	public function sendPosition(Vector3 $pos, float $yaw = null, float $pitch = null, int $mode = MovePlayerPacket::MODE_NORMAL, array $targets = null){
+	public function sendPosition(Vector3 $pos, ?float $yaw = null, ?float $pitch = null, int $mode = MovePlayerPacket::MODE_NORMAL, ?array $targets = null){
 		$yaw = $yaw ?? $this->yaw;
 		$pitch = $pitch ?? $this->pitch;
 
@@ -4891,7 +4891,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 	/**
 	 * {@inheritdoc}
 	 */
-	public function teleport(Vector3 $pos, float $yaw = null, float $pitch = null) : bool{
+	public function teleport(Vector3 $pos, ?float $yaw = null, ?float $pitch = null) : bool{
 		if(parent::teleport($pos, $yaw, $pitch)){
 
 			$this->removeAllWindows();
@@ -4990,7 +4990,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 	 * Returns the window ID which the inventory has for this player, or -1 if the window is not open to the player.
 	 */
 	public function getWindowId(Inventory $inventory) : int{
-		return $this->windows[spl_object_hash($inventory)] ?? ContainerIds::NONE;
+		return $this->windows[spl_object_id($inventory)] ?? ContainerIds::NONE;
 	}
 
 	/**
@@ -5028,7 +5028,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 	 * @throws InvalidArgumentException if a forceID which is already in use is specified
 	 * @throws InvalidStateException if trying to add a window without forceID when no slots are free
 	 */
-	public function addWindow(Inventory $inventory, int $forceId = null, bool $isPermanent = false) : int{
+	public function addWindow(Inventory $inventory, ?int $forceId = null, bool $isPermanent = false) : int{
 		if(($id = $this->getWindowId($inventory)) !== ContainerIds::NONE){
 			return $id;
 		}
@@ -5050,7 +5050,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 		}
 
 		$this->windowIndex[$cnt] = $inventory;
-		$this->windows[spl_object_hash($inventory)] = $cnt;
+		$this->windows[spl_object_id($inventory)] = $cnt;
 		if($inventory->open($this)){
 			if($isPermanent){
 				$this->permanentWindows[$cnt] = true;
@@ -5072,7 +5072,7 @@ class Player extends Human implements CommandSender, ChunkLoader, IPlayer{
 	 * @throws InvalidArgumentException if trying to remove a fixed inventory window without the `force` parameter as true
 	 */
 	public function removeWindow(Inventory $inventory, bool $force = false){
-		$id = $this->windows[$hash = spl_object_hash($inventory)] ?? null;
+		$id = $this->windows[$hash = spl_object_id($inventory)] ?? null;
 
 		if($id !== null and !$force and isset($this->permanentWindows[$id])){
 			throw new InvalidArgumentException("Cannot remove fixed window $id (" . get_class($inventory) . ") from " . $this->getName());

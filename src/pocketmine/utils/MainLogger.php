@@ -24,20 +24,24 @@ declare(strict_types=1);
 namespace pocketmine\utils;
 
 use AttachableThreadedLogger;
+use BetterAltay\Thread\Signal\ChannelReader;
 use DateTime;
 use DateTimeZone;
 use LogLevel;
+use parallel\Channel;
+use parallel\Sync;
 use pocketmine\Thread;
 use pocketmine\Worker;
 use ReflectionClass;
 use RuntimeException;
-use Threaded;
 use Throwable;
 use function fclose;
+use function fflush;
 use function fopen;
 use function fwrite;
 use function get_class;
 use function is_resource;
+use function is_string;
 use function preg_replace;
 use function sprintf;
 use function time;
@@ -52,38 +56,41 @@ use const E_ERROR;
 use const E_NOTICE;
 use const E_PARSE;
 use const E_RECOVERABLE_ERROR;
-use const E_STRICT;
 use const E_USER_DEPRECATED;
 use const E_USER_ERROR;
 use const E_USER_NOTICE;
 use const E_USER_WARNING;
 use const E_WARNING;
 use const PHP_EOL;
-use const PTHREADS_INHERIT_NONE;
 
 class MainLogger extends AttachableThreadedLogger{
 
-	/** @var string */
-	protected $logFile;
-	/** @var Threaded */
-	protected $logStream;
-	/** @var bool */
-	protected $shutdown = false;
-	/** @var bool */
-	protected $logDebug;
+	private const MAIN_THREAD_NAME = "Server";
+
+	private const PREFIX_EMERGENCY = "EMERGENCY";
+	private const PREFIX_ALERT = "ALERT";
+	private const PREFIX_CRITICAL = "CRITICAL";
+	private const PREFIX_ERROR = "ERROR";
+	private const PREFIX_WARNING = "WARNING";
+	private const PREFIX_NOTICE = "NOTICE";
+	private const PREFIX_INFO = "INFO";
+	private const PREFIX_DEBUG = "DEBUG";
+
+	//read-only properties are not shared but copied, which makes them much faster to read
+	protected readonly string $logFile;
+	/**
+	 * What the thread writes to the file: a string is written, a Channel is answered once everything before it is on
+	 * the disk, and null ends the thread.
+	 */
+	protected readonly Channel $logStream;
+	private readonly Sync $isDebugLogged;
 	/** @var MainLogger|null */
 	public static $logger = null;
-	/** @var bool */
-	private $syncFlush = false;
-
 	/** @var string */
 	private $format = TextFormat::DARK_AQUA . "%s " . TextFormat::RESET . "%s%s|%s > %s" . TextFormat::RESET;
 
-	/** @var bool */
-	private $mainThreadHasFormattingCodes = false;
-
-	/** @var string */
-	private $timezone;
+	private readonly bool $mainThreadHasFormattingCodes;
+	private readonly string $timezone;
 
 	/**
 	 * @throws RuntimeException
@@ -95,14 +102,14 @@ class MainLogger extends AttachableThreadedLogger{
 		}
 		touch($logFile);
 		$this->logFile = $logFile;
-		$this->logDebug = $logDebug;
-		$this->logStream = new Threaded;
+		$this->isDebugLogged = new Sync($logDebug);
+		$this->logStream = new Channel(Channel::Infinite);
 
 		//Child threads may not inherit command line arguments, so if there's an override it needs to be recorded here
 		$this->mainThreadHasFormattingCodes = Terminal::hasFormattingCodes();
 		$this->timezone = Timezone::get();
 
-		$this->start(PTHREADS_INHERIT_NONE);
+		$this->start();
 	}
 
 	public static function getLogger() : MainLogger{
@@ -153,45 +160,45 @@ class MainLogger extends AttachableThreadedLogger{
 	}
 
 	public function emergency($message){
-		$this->send($message, LogLevel::EMERGENCY, "EMERGENCY", TextFormat::GOLD);
+		$this->send($message, LogLevel::EMERGENCY, self::PREFIX_EMERGENCY, TextFormat::GOLD);
 	}
 
 	public function alert($message){
-		$this->send($message, LogLevel::ALERT, "ALERT", TextFormat::DARK_PURPLE);
+		$this->send($message, LogLevel::ALERT, self::PREFIX_ALERT, TextFormat::DARK_PURPLE);
 	}
 
 	public function critical($message){
-		$this->send($message, LogLevel::CRITICAL, "CRITICAL", TextFormat::DARK_RED);
+		$this->send($message, LogLevel::CRITICAL, self::PREFIX_CRITICAL, TextFormat::DARK_RED);
 	}
 
 	public function error($message){
-		$this->send($message, LogLevel::ERROR, "ERROR", TextFormat::RED);
+		$this->send($message, LogLevel::ERROR, self::PREFIX_ERROR, TextFormat::RED);
 	}
 
 	public function warning($message){
-		$this->send($message, LogLevel::WARNING, "WARNING", TextFormat::YELLOW);
+		$this->send($message, LogLevel::WARNING, self::PREFIX_WARNING, TextFormat::YELLOW);
 	}
 
 	public function notice($message){
-		$this->send($message, LogLevel::NOTICE, "NOTICE", TextFormat::LIGHT_PURPLE);
+		$this->send($message, LogLevel::NOTICE, self::PREFIX_NOTICE, TextFormat::LIGHT_PURPLE);
 	}
 
 	public function info($message){
-		$this->send($message, LogLevel::INFO, "INFO", TextFormat::WHITE);
+		$this->send($message, LogLevel::INFO, self::PREFIX_INFO, TextFormat::WHITE);
 	}
 
 	public function debug($message, bool $force = false){
-		if(!$this->logDebug and !$force){
+		if(!$force and !$this->isDebugLogged->get()){
 			return;
 		}
-		$this->send($message, LogLevel::DEBUG, "DEBUG", TextFormat::GRAY);
+		$this->send($message, LogLevel::DEBUG, self::PREFIX_DEBUG, TextFormat::GRAY);
 	}
 
 	/**
 	 * @return void
 	 */
 	public function setLogDebug(bool $logDebug){
-		$this->logDebug = $logDebug;
+		$this->isDebugLogged->set($logDebug);
 	}
 
 	/**
@@ -236,7 +243,6 @@ class MainLogger extends AttachableThreadedLogger{
 			E_USER_ERROR => "E_USER_ERROR",
 			E_USER_WARNING => "E_USER_WARNING",
 			E_USER_NOTICE => "E_USER_NOTICE",
-			E_STRICT => "E_STRICT",
 			E_RECOVERABLE_ERROR => "E_RECOVERABLE_ERROR",
 			E_DEPRECATED => "E_DEPRECATED",
 			E_USER_DEPRECATED => "E_USER_DEPRECATED"
@@ -286,10 +292,7 @@ class MainLogger extends AttachableThreadedLogger{
 	 * @return void
 	 */
 	public function shutdown(){
-		$this->synchronized(function() : void{
-			$this->shutdown = true;
-			$this->notify();
-		});
+		$this->logStream->send(null);
 	}
 
 	/**
@@ -310,62 +313,42 @@ class MainLogger extends AttachableThreadedLogger{
 
 		$thread = \Thread::getCurrentThread();
 		if($thread === null){
-			$threadName = "Server";
+			$threadName = self::MAIN_THREAD_NAME;
 		}elseif($thread instanceof Thread or $thread instanceof Worker){
 			$threadName = $thread->getThreadName();
 		}else{
 			$threadName = (new ReflectionClass($thread))->getShortName();
 		}
 
-		$message = sprintf($this->format, $time->format("H:i:s"), $color, $threadName, $prefix, TextFormat::clean($message, false));
-
 		if(!Terminal::isInit()){
 			Terminal::init($this->mainThreadHasFormattingCodes); //lazy-init colour codes because we don't know if they've been registered on this thread
 		}
 
-		$this->synchronized(function() use ($message, $level, $time) : void{
+		$message = TextFormat::clean($message, false);
+		$this->synchronized(function() use ($message, $level, $prefix, $color, $threadName, $time) : void{
+			$message = sprintf($this->format, $time->format("H:i:s"), $color, $threadName, $prefix, $message);
 			Terminal::writeLine($message);
 
 			foreach($this->attachments as $attachment){
 				$attachment->call($level, $message);
 			}
 
-			$this->logStream[] = $time->format("Y-m-d") . " " . TextFormat::clean($message) . PHP_EOL;
-			$this->notify();
+			$this->logStream->send($time->format("Y-m-d") . " " . TextFormat::clean($message) . PHP_EOL);
 		});
 	}
 
 	/**
+	 * Waits until every message so far is written to the disk.
+	 *
 	 * @return void
 	 */
 	public function syncFlushBuffer(){
-		$this->synchronized(function() : void{
-			$this->syncFlush = true;
-			$this->notify(); //write immediately
-		});
-		$this->synchronized(function() : void{
-			while($this->syncFlush){
-				$this->wait(); //block until it's all been written to disk
-			}
-		});
-	}
-
-	/**
-	 * @param resource $logResource
-	 */
-	private function writeLogStream($logResource) : void{
-		while($this->logStream->count() > 0){
-			/** @var string $chunk */
-			$chunk = $this->logStream->shift();
-			fwrite($logResource, $chunk);
+		$answer = new Channel(1);
+		$this->logStream->send($answer);
+		if(ChannelReader::pollWhile($answer, $this->isRunning(...)) !== null){
+			//parallel keeps every channel until it is closed; without an answer the thread is gone, or about to use it
+			$answer->close();
 		}
-
-		$this->synchronized(function() : void{
-			if($this->syncFlush){
-				$this->syncFlush = false;
-				$this->notify(); //if this was due to a sync flush, tell the caller to stop waiting
-			}
-		});
 	}
 
 	/**
@@ -377,16 +360,15 @@ class MainLogger extends AttachableThreadedLogger{
 			throw new RuntimeException("Couldn't open log file");
 		}
 
-		while(!$this->shutdown){
-			$this->writeLogStream($logResource);
-			$this->synchronized(function() : void{
-				if(!$this->shutdown && !$this->syncFlush){
-					$this->wait();
-				}
-			});
+		$logStream = $this->logStream;
+		while(($next = $logStream->recv()) !== null){
+			if(is_string($next)){
+				fwrite($logResource, $next);
+			}else{
+				fflush($logResource);
+				$next->send(true);
+			}
 		}
-
-		$this->writeLogStream($logResource);
 
 		fclose($logResource);
 	}

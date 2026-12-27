@@ -23,6 +23,13 @@ declare(strict_types=1);
 
 namespace pocketmine\scheduler;
 
+use BadMethodCallException;
+use BetterAltay\Thread\Signal\ChannelReader;
+use BetterAltay\Thread\Task\TaskCopy;
+use BetterAltay\Thread\Task\TaskMessage;
+use BetterAltay\Thread\Task\TaskMessageType;
+use BetterAltay\Thread\Task\TaskStatus;
+use parallel\Channel;
 use pocketmine\utils\MainLogger;
 use pocketmine\utils\Utils;
 use pocketmine\Worker;
@@ -36,19 +43,106 @@ use function set_error_handler;
 class AsyncWorker extends Worker{
 	/** @var mixed[] */
 	private static $store = [];
+	/** @var Channel|null Where this thread sends what it has to say about its tasks */
+	private static $messages = null;
+	/** @var int The task this thread runs */
+	private static $currentTaskId = -1;
 
-	/** @var ThreadedLogger */
-	private $logger;
-	/** @var int */
-	private $id;
+	private const THREAD_NAME_PREFIX = "Asynchronous Worker #";
 
-	/** @var int */
-	private $memoryLimit;
+	//read-only properties are not shared but copied, which makes them much faster to read
+	private readonly ThreadedLogger $logger;
+	private readonly int $id;
+	private readonly int $memoryLimit;
+	/** Tasks that did not start, each as its ID and what TaskCopy::lend() returned; null ends the worker. */
+	private readonly Channel $taskQueue;
+	private readonly Channel $taskMessages;
 
-	public function __construct(ThreadedLogger $logger, int $id, int $memoryLimit){
+	/**
+	 * @param Channel $taskMessages Receives every TaskMessage of the worker
+	 */
+	public function __construct(ThreadedLogger $logger, int $id, int $memoryLimit, Channel $taskMessages){
 		$this->logger = $logger;
 		$this->id = $id;
 		$this->memoryLimit = $memoryLimit;
+		$this->taskQueue = new Channel(Channel::Infinite);
+		$this->taskMessages = $taskMessages;
+	}
+
+	/**
+	 * @internal Called by the pool.
+	 */
+	public function submitTask(int $taskId, AsyncTask $task) : void{
+		$this->taskQueue->send([$taskId, TaskCopy::lend($task, AsyncTask::LOCAL_PROPERTIES)]);
+	}
+
+	/**
+	 * @internal Called by the pool. Takes back a task that did not start.
+	 *
+	 * @return int|null its ID, or null when every task started
+	 */
+	public function takeWaitingTask() : ?int{
+		return ChannelReader::poll($this->taskQueue)?->value[0];
+	}
+
+	/**
+	 * @param \Threaded $task
+	 *
+	 * @return never
+	 */
+	public function stack($task){
+		throw new BadMethodCallException("Tasks are given to an async worker with AsyncPool::submitTaskToWorker()");
+	}
+
+	/**
+	 * @return bool
+	 */
+	public function shutdown(){
+		$this->taskQueue->send(null);
+
+		return parent::shutdown();
+	}
+
+	protected function runTasks() : void{
+		self::$messages = $this->taskMessages;
+		$queue = $this->taskQueue;
+		while(($next = $queue->recv()) !== null){
+			[self::$currentTaskId, $lent] = $next;
+			self::$messages->send(TaskMessage::encode(TaskMessageType::Finished, self::$currentTaskId, $this->runTask($lent)));
+			unset($next, $lent);
+		}
+	}
+
+	/**
+	 * @param mixed[] $lent
+	 *
+	 * @return mixed[]|null what the task changed on itself, or null when it cannot be told
+	 */
+	private function runTask(array $lent) : ?array{
+		$task = null;
+		try{
+			$copy = TaskCopy::receive($lent);
+			/** @var AsyncTask $task */
+			$task = $copy->object;
+			$task->worker = $this;
+			$task->setStatus(TaskStatus::Running);
+			$task->run();
+
+			return $copy->readChanges(AsyncTask::LOCAL_PROPERTIES);
+		}catch(Throwable $e){
+			$this->handleException($e);
+
+			return null;
+		}finally{
+			$task?->setStatus(TaskStatus::Finished);
+		}
+	}
+
+	/**
+	 * @internal Called by the task that runs.
+	 */
+	public function sendTaskProgress(string $progress) : void{
+		self::$messages?->send(TaskMessage::encode(TaskMessageType::Progress, self::$currentTaskId, $progress));
 	}
 
 	/**
@@ -89,7 +183,7 @@ class AsyncWorker extends Worker{
 	}
 
 	public function getThreadName() : string{
-		return "Asynchronous Worker #" . $this->id;
+		return self::THREAD_NAME_PREFIX . $this->id;
 	}
 
 	public function getAsyncWorkerId() : int{

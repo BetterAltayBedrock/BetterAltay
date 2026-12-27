@@ -12,7 +12,7 @@ includes:
 
 parameters:
 	level: 9
-	phpVersion: 80100
+	phpVersion: 80400 #the newest that this version of PHPStan knows
 	checkMissingCallableSignature: true
 	treatPhpDocTypesAsCertain: false
 	bootstrapFiles:
@@ -34,7 +34,6 @@ parameters:
 		analyse:
 			- src/pocketmine/block/StoneSlab.php #overrides STONE constant
 			- src/pocketmine/item/Potion.php #overrides WATER constant
-			- src/pocketmine/nethernet #vendored NetherNet transport library, analysed upstream
 	dynamicConstantNames:
 		- pocketmine\DEBUG
 		- pocketmine\IS_DEVELOPMENT_BUILD
@@ -42,7 +41,6 @@ parameters:
 		- tests/phpstan/stubs/chunkutils.stub
 		- tests/phpstan/stubs/leveldb.stub
 		- tests/phpstan/stubs/phpasn1.stub
-		- tests/phpstan/stubs/pthreads.stub
 	reportUnmatchedIgnoredErrors: false #no other way to silence platform-specific non-warnings
 	staticReflectionClassNamePatterns:
 		- "#^COM$#"

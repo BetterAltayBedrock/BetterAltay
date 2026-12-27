@@ -64,7 +64,7 @@ abstract class VanillaCommand extends Command{
 	 * @param mixed $value
 	 */
 	protected function getDouble(CommandSender $sender, $value, float $min = self::MIN_COORD, float $max = self::MAX_COORD) : float{
-		$i = (double) $value;
+		$i = (float) $value;
 
 		if($i < $min){
 			$i = $min;

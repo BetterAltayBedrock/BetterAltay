@@ -66,7 +66,7 @@ class ItemFrame extends Spawnable{
 	/**
 	 * @return void
 	 */
-	public function setItem(Item $item = null){
+	public function setItem(?Item $item = null){
 		if($item !== null and !$item->isNull()){
 			$this->item = clone $item;
 		}else{

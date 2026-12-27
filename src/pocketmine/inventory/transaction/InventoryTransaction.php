@@ -37,7 +37,7 @@ use function count;
 use function get_class;
 use function min;
 use function shuffle;
-use function spl_object_hash;
+use function spl_object_id;
 
 /**
  * This is the basic type for an inventory transaction. This is used for moving items between inventories, dropping
@@ -100,7 +100,7 @@ class InventoryTransaction{
 	}
 
 	public function addAction(InventoryAction $action) : void{
-		if(!isset($this->actions[$hash = spl_object_hash($action)])){
+		if(!isset($this->actions[$hash = spl_object_id($action)])){
 			$this->actions[$hash] = $action;
 			$action->onAddToTransaction($this);
 		}else{
@@ -126,7 +126,7 @@ class InventoryTransaction{
 	 * involving inventories.
 	 */
 	public function addInventory(Inventory $inventory) : void{
-		if(!isset($this->inventories[$hash = spl_object_hash($inventory)])){
+		if(!isset($this->inventories[$hash = spl_object_id($inventory)])){
 			$this->inventories[$hash] = $inventory;
 		}
 	}
@@ -194,7 +194,7 @@ class InventoryTransaction{
 
 		foreach($this->actions as $key => $action){
 			if($action instanceof SlotChangeAction){
-				$slotChanges[$h = (spl_object_hash($action->getInventory()) . "@" . $action->getSlot())][] = $action;
+				$slotChanges[$h = (spl_object_id($action->getInventory()) . "@" . $action->getSlot())][] = $action;
 				$inventories[$h] = $action->getInventory();
 				$slots[$h] = $action->getSlot();
 			}
@@ -218,7 +218,7 @@ class InventoryTransaction{
 			}
 
 			foreach($list as $action){
-				unset($this->actions[spl_object_hash($action)]);
+				unset($this->actions[spl_object_id($action)]);
 			}
 
 			if(!$targetItem->equalsExact($sourceItem)){

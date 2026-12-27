@@ -54,6 +54,7 @@ use function explode;
 use function file;
 use function file_exists;
 use function file_get_contents;
+use function fmod;
 use function function_exists;
 use function get_current_user;
 use function get_loaded_extensions;
@@ -63,10 +64,14 @@ use function implode;
 use function is_array;
 use function is_dir;
 use function is_file;
+use function is_int;
+use function is_nan;
 use function is_object;
 use function is_string;
 use function json_decode;
 use function ltrim;
+use function mt_getrandmax;
+use function mt_rand;
 use function ob_end_clean;
 use function ob_get_contents;
 use function ob_start;
@@ -82,7 +87,8 @@ use function rtrim;
 use function scandir;
 use function sha1;
 use function shell_exec;
-use function spl_object_hash;
+use function spl_object_id;
+use function str_contains;
 use function str_pad;
 use function str_replace;
 use function str_split;
@@ -97,6 +103,8 @@ use function trim;
 use function unlink;
 use function xdebug_get_function_stack;
 use const DIRECTORY_SEPARATOR;
+use const E_DEPRECATED;
+use const E_USER_DEPRECATED;
 use const PHP_EOL;
 use const PHP_INT_MAX;
 use const PHP_INT_SIZE;
@@ -111,6 +119,15 @@ use const STR_PAD_RIGHT;
  * Big collection of functions
  */
 class Utils{
+	/** How many values an integer has. */
+	private const INT_RANGE = 2.0 ** 64;
+
+	/**
+	 * Warnings of newer versions of PHP about conversions that do the same as ever. Hashes and random numbers of
+	 * plugins, such as those of world generators, rely on them.
+	 */
+	private const HARMLESS_WARNINGS = ["is not representable as an int", "unexpected NAN value was coerced"];
+
 	public const OS_WINDOWS = "win";
 	public const OS_IOS = "ios";
 	public const OS_MACOS = "mac";
@@ -128,6 +145,43 @@ class Utils{
 	private static $serverUniqueId = null;
 
 	/**
+	 * Turns the result of a calculation that may not fit in an integer into one, by dropping the bits that do not fit.
+	 * It is what a cast does, without the warning that newer versions of PHP give for it.
+	 */
+	public static function wrapToInt(int|float $value) : int{
+		if(is_int($value) || ($value >= -self::INT_RANGE / 2 && $value < self::INT_RANGE / 2)){
+			return (int) $value;
+		}
+
+		$wrapped = fmod($value, self::INT_RANGE);
+		if($wrapped < 0){
+			$wrapped += self::INT_RANGE;
+		}
+		if($wrapped >= self::INT_RANGE / 2){
+			$wrapped -= self::INT_RANGE;
+		}
+
+		return is_nan($wrapped) ? 0 : (int) $wrapped;
+	}
+
+	private static function isHarmlessWarning(string $message) : bool{
+		foreach(self::HARMLESS_WARNINGS as $warning){
+			if(str_contains($message, $warning)){
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Returns a random number from 0 up to, but not including, 1.
+	 */
+	public static function randomFloat() : float{
+		return mt_rand() / (mt_getrandmax() + 1);
+	}
+
+	/**
 	 * Generates an unique identifier to a callable
 	 *
 	 * @phpstan-param anyCallable $variable
@@ -136,7 +190,7 @@ class Utils{
 	 */
 	public static function getCallableIdentifier(callable $variable){
 		if(is_array($variable)){
-			return sha1(strtolower(spl_object_hash($variable[0])) . "::" . strtolower($variable[1]));
+			return sha1(spl_object_id($variable[0]) . "::" . strtolower($variable[1]));
 		}elseif(is_string($variable)){
 			return sha1(strtolower($variable));
 		}else{
@@ -152,7 +206,7 @@ class Utils{
 	 */
 	public static function getNiceClosureName(Closure $closure) : string{
 		$func = new ReflectionFunction($closure);
-		if(substr($func->getName(), -strlen('{closure}')) !== '{closure}'){
+		if(!$func->isAnonymous()){
 			//closure wraps a named function, can be done with reflection or fromCallable()
 			//isClosure() is useless here because it just tells us if $func is reflecting a Closure object
 
@@ -477,7 +531,7 @@ class Utils{
 	 * @see Internet::simpleCurl()
 	 *
 	 */
-	public static function simpleCurl(string $page, $timeout = 10, array $extraHeaders = [], array $extraOpts = [], callable $onSuccess = null){
+	public static function simpleCurl(string $page, $timeout = 10, array $extraHeaders = [], array $extraOpts = [], ?callable $onSuccess = null){
 		return Internet::simpleCurl($page, $timeout, $extraHeaders, $extraOpts, $onSuccess);
 	}
 
@@ -510,7 +564,7 @@ class Utils{
 	 * @see Process::execute()
 	 *
 	 */
-	public static function execute(string $command, string &$stdout = null, string &$stderr = null) : int{
+	public static function execute(string $command, ?string &$stdout = null, ?string &$stderr = null) : int{
 		return Process::execute($command, $stdout, $stderr);
 	}
 
@@ -667,7 +721,8 @@ class Utils{
 	 * @throws ErrorException
 	 */
 	public static function errorExceptionHandler(int $severity, string $message, string $file, int $line) : bool{
-		if((error_reporting() & $severity) !== 0){
+		//what PHP plans to remove still works, and plugins of the old API are full of it
+		if((error_reporting() & $severity & ~(E_DEPRECATED | E_USER_DEPRECATED)) !== 0 && !self::isHarmlessWarning($message)){
 			throw new ErrorException($message, 0, $severity, $file, $line);
 		}
 

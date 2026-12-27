@@ -50,7 +50,7 @@ class Dirt extends Solid{
 		return "Dirt";
 	}
 
-	public function onActivate(Item $item, Player $player = null) : bool{
+	public function onActivate(Item $item, ?Player $player = null) : bool{
 		if($item instanceof Hoe){
 			$item->applyDamage(1);
 			if($this->meta === 1){

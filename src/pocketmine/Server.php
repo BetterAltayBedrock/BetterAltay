@@ -28,6 +28,7 @@ declare(strict_types=1);
 
 namespace pocketmine;
 
+use BetterAltay\Network\Transport\NetherNet\Settings\NetherNetProperty;
 use pocketmine\block\BlockFactory;
 use pocketmine\command\CommandReader;
 use pocketmine\command\CommandSender;
@@ -85,6 +86,7 @@ use pocketmine\network\mcpe\protocol\types\SkinAdapterSingleton;
 use pocketmine\network\mcpe\NetherNetInterface;
 use pocketmine\network\mcpe\RakLibInterface;
 use pocketmine\network\Network;
+use pocketmine\network\NetworkInterfaceStartException;
 use pocketmine\network\query\QueryHandler;
 use pocketmine\network\rcon\RCON;
 use pocketmine\network\upnp\UPnP;
@@ -160,7 +162,7 @@ use function rename;
 use function round;
 use function scandir;
 use function sleep;
-use function spl_object_hash;
+use function spl_object_id;
 use function sprintf;
 use function str_repeat;
 use function str_replace;
@@ -192,9 +194,6 @@ class Server{
 
 	/** @var Server|null */
 	private static $instance = null;
-
-	/** @var \Threaded|null */
-	private static $sleeper = null;
 
 	/** @var SleeperHandler */
 	private $tickSleeper;
@@ -1064,7 +1063,7 @@ class Server{
 	 * @phpstan-param class-string<Generator> $generator
 	 * @phpstan-param array<string, mixed>    $options
 	 */
-	public function generateLevel(string $name, int $seed = null, $generator = null, array $options = []) : bool{
+	public function generateLevel(string $name, ?int $seed = null, $generator = null, array $options = []) : bool{
 		if(trim($name) === "" or $this->isLevelGenerated($name)){
 			return false;
 		}
@@ -1148,7 +1147,7 @@ class Server{
 	 *
 	 * @return Entity|null
 	 */
-	public function findEntity(int $entityId, Level $expectedLevel = null){
+	public function findEntity(int $entityId, ?Level $expectedLevel = null){
 		foreach($this->levels as $level){
 			assert(!$level->isClosed());
 			if(($entity = $level->getEntity($entityId)) instanceof Entity){
@@ -1381,12 +1380,7 @@ class Server{
 	 * @return void
 	 */
 	public static function microSleep(int $microseconds){
-		if(self::$sleeper === null){
-			self::$sleeper = new \Threaded();
-		}
-		self::$sleeper->synchronized(function(int $ms) : void{
-			Server::$sleeper->wait($ms);
-		}, $microseconds);
+		usleep(max(0, $microseconds));
 	}
 
 	public function __construct(\ClassLoader $autoloader, \AttachableThreadedLogger $logger, string $dataPath, string $pluginPath){
@@ -1464,7 +1458,7 @@ class Server{
 				"view-distance" => 8,
 				"xbox-auth" => true,
 				"language" => "eng"
-			]);
+			] + NetherNetProperty::getDefaults(fn(string $path) => $this->getProperty($path)));
 
 			define('pocketmine\DEBUG', (int) $this->getProperty("debug.level", 1));
 
@@ -1652,14 +1646,25 @@ class Server{
 			$this->pluginManager->loadPlugins($this->pluginPath);
 			$this->enablePlugins(PluginLoadOrder::STARTUP);
 
-			if((bool) $this->getProperty("network.raklib.enabled", false)){
+			if((bool) $this->getProperty(RakLibInterface::PROPERTY_ENABLED, false)){
 				$this->network->registerInterface(new RakLibInterface($this));
 			}
-			if((bool) $this->getProperty("network.nethernet.enabled", true)){
-				$this->network->registerInterface(new NetherNetInterface($this));
+			if($this->getConfigBool(NetherNetProperty::Enabled->value)){
+				if(extension_loaded(NetherNetInterface::EXTENSION_NAME)){
+					try{
+						$this->network->registerInterface(new NetherNetInterface($this));
+					}catch(NetworkInterfaceStartException $e){
+						$this->logger->emergency($e->getMessage());
+						$this->forceShutdown();
+
+						return;
+					}
+				}else{
+					$this->logger->error("The NetherNet transport needs the nethernet extension, which this PHP binary does not have");
+				}
 			}
 			if($this->network->getInterfaces() === []){
-				$this->logger->warning("Both the RakLib and NetherNet transports are disabled in the config; nobody will be able to connect");
+				$this->logger->warning("No network transport is active; nobody will be able to connect");
 			}
 
 			foreach((array) $this->getProperty("worlds", []) as $name => $options){
@@ -1758,7 +1763,7 @@ class Server{
 	 * @param TextContainer|string $message
 	 * @param CommandSender[]|null $recipients
 	 */
-	public function broadcastMessage($message, array $recipients = null) : int{
+	public function broadcastMessage($message, ?array $recipients = null) : int{
 		if(!is_array($recipients)){
 			return $this->broadcast($message, self::BROADCAST_CHANNEL_USERS);
 		}
@@ -1773,13 +1778,13 @@ class Server{
 	/**
 	 * @param Player[]|null $recipients
 	 */
-	public function broadcastTip(string $tip, array $recipients = null) : int{
+	public function broadcastTip(string $tip, ?array $recipients = null) : int{
 		if(!is_array($recipients)){
 			/** @var Player[] $recipients */
 			$recipients = [];
 			foreach(PermissionManager::getInstance()->getPermissionSubscriptions(self::BROADCAST_CHANNEL_USERS) as $permissible){
 				if($permissible instanceof Player and $permissible->hasPermission(self::BROADCAST_CHANNEL_USERS)){
-					$recipients[spl_object_hash($permissible)] = $permissible; // do not send messages directly, or some might be repeated
+					$recipients[spl_object_id($permissible)] = $permissible; // do not send messages directly, or some might be repeated
 				}
 			}
 		}
@@ -1794,14 +1799,14 @@ class Server{
 	/**
 	 * @param Player[]|null $recipients
 	 */
-	public function broadcastPopup(string $popup, array $recipients = null) : int{
+	public function broadcastPopup(string $popup, ?array $recipients = null) : int{
 		if(!is_array($recipients)){
 			/** @var Player[] $recipients */
 			$recipients = [];
 
 			foreach(PermissionManager::getInstance()->getPermissionSubscriptions(self::BROADCAST_CHANNEL_USERS) as $permissible){
 				if($permissible instanceof Player and $permissible->hasPermission(self::BROADCAST_CHANNEL_USERS)){
-					$recipients[spl_object_hash($permissible)] = $permissible; // do not send messages directly, or some might be repeated
+					$recipients[spl_object_id($permissible)] = $permissible; // do not send messages directly, or some might be repeated
 				}
 			}
 		}
@@ -1819,14 +1824,14 @@ class Server{
 	 * @param int           $fadeOut Duration in ticks for fade-out.
 	 * @param Player[]|null $recipients
 	 */
-	public function broadcastTitle(string $title, string $subtitle = "", int $fadeIn = -1, int $stay = -1, int $fadeOut = -1, array $recipients = null) : int{
+	public function broadcastTitle(string $title, string $subtitle = "", int $fadeIn = -1, int $stay = -1, int $fadeOut = -1, ?array $recipients = null) : int{
 		if(!is_array($recipients)){
 			/** @var Player[] $recipients */
 			$recipients = [];
 
 			foreach(PermissionManager::getInstance()->getPermissionSubscriptions(self::BROADCAST_CHANNEL_USERS) as $permissible){
 				if($permissible instanceof Player and $permissible->hasPermission(self::BROADCAST_CHANNEL_USERS)){
-					$recipients[spl_object_hash($permissible)] = $permissible; // do not send messages directly, or some might be repeated
+					$recipients[spl_object_id($permissible)] = $permissible; // do not send messages directly, or some might be repeated
 				}
 			}
 		}
@@ -1847,7 +1852,7 @@ class Server{
 		foreach(explode(";", $permissions) as $permission){
 			foreach(PermissionManager::getInstance()->getPermissionSubscriptions($permission) as $permissible){
 				if($permissible instanceof CommandSender and $permissible->hasPermission($permission)){
-					$recipients[spl_object_hash($permissible)] = $permissible; // do not send messages directly, or some might be repeated
+					$recipients[spl_object_id($permissible)] = $permissible; // do not send messages directly, or some might be repeated
 				}
 			}
 		}
@@ -2345,14 +2350,14 @@ class Server{
 	 * @return void
 	 */
 	public function addPlayer(Player $player){
-		$this->players[spl_object_hash($player)] = $player;
+		$this->players[spl_object_id($player)] = $player;
 	}
 
 	/**
 	 * @return void
 	 */
 	public function removePlayer(Player $player){
-		unset($this->players[spl_object_hash($player)]);
+		unset($this->players[spl_object_id($player)]);
 	}
 
 	/**
@@ -2380,7 +2385,7 @@ class Server{
 	 *
 	 * @return void
 	 */
-	public function updatePlayerListData(UUID $uuid, int $entityId, string $name, Skin $skin, string $xboxUserId = "", array $players = null){
+	public function updatePlayerListData(UUID $uuid, int $entityId, string $name, Skin $skin, string $xboxUserId = "", ?array $players = null){
 		$pk = new PlayerListPacket();
 		$pk->entries[] = PlayerListEntry::createAdditionEntry($uuid, $entityId, $name, SkinAdapterSingleton::get()->toSkinData($skin), $xboxUserId);
 
@@ -2392,7 +2397,7 @@ class Server{
 	 *
 	 * @return void
 	 */
-	public function removePlayerListData(UUID $uuid, array $players = null){
+	public function removePlayerListData(UUID $uuid, ?array $players = null){
 		$pk = new PlayerListPacket();
 		$pk->entries[] = PlayerListEntry::createRemovalEntry($uuid);
 		$this->broadcastPacket($players ?? $this->playerList, $pk);

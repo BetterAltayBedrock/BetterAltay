@@ -81,7 +81,7 @@ abstract class Command{
 	 * @param string[]             $aliases
 	 * @param CommandParameter[][] $overloads
 	 */
-	public function __construct(string $name, string $description = "", string $usageMessage = null, array $aliases = [], ?array $overloads = null){
+	public function __construct(string $name, string $description = "", ?string $usageMessage = null, array $aliases = [], ?array $overloads = null){
 		if(strlen($description) > 0 and $description[0] == '%'){
 			$description = Server::getInstance()->getLanguage()->translateString($description);
 		}
@@ -137,7 +137,7 @@ abstract class Command{
 	/**
 	 * @return void
 	 */
-	public function setPermission(string $permission = null){
+	public function setPermission(?string $permission = null){
 		$this->permission = $permission;
 	}
 

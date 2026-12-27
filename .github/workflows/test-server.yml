@@ -1,0 +1,36 @@
+name: Test the server
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-server:
+    name: Test the server on the PHP binary of BetterAltay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the latest PHP binary of PHPBuild
+        run: |
+          gh release download --repo BetterAltayBedrock/PHPBuild --pattern 'betteraltay-php-*-linux-x64.tar.gz' --output php.tar.gz
+          gh attestation verify php.tar.gz --repo BetterAltayBedrock/PHPBuild
+          tar -xzf php.tar.gz
+          echo "$PWD/bin/php7/bin" >> "$GITHUB_PATH"
+
+      - name: Install the Composer packages
+        run: php "$(command -v composer)" install --prefer-dist --no-interaction
+
+      - name: Run the unit tests
+        run: php vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-warning tests/phpunit
+
+      - name: Build the server and run its integration tests
+        run: ./tests/run-server-tests.sh -t4

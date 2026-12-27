@@ -20,6 +20,10 @@ server.lock
 
 # NetherNet server identity, generated on first start and holding a private key
 nethernet-identity.pem
+nethernet-identity.key
+
+# Xbox account that publishes the server; whoever has it has the account
+nethernet-xbox.token
 
 # Common IDEs
 .idea/*

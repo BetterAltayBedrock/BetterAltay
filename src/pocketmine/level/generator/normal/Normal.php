@@ -38,6 +38,7 @@ use pocketmine\level\generator\populator\Populator;
 use pocketmine\level\Level;
 use pocketmine\math\Vector3;
 use pocketmine\utils\Random;
+use pocketmine\utils\Utils;
 use function exp;
 
 class Normal extends Generator{
@@ -80,8 +81,9 @@ class Normal extends Generator{
 	private function pickBiome(int $x, int $z) : Biome{
 		$hash = $x * 2345803 ^ $z * 9236449 ^ $this->level->getSeed();
 		$hash *= $hash + 223;
-		$xNoise = intval($hash) >> 20 & 3;
-		$zNoise = intval($hash) >> 22 & 3;
+		$hash = Utils::wrapToInt($hash);
+		$xNoise = $hash >> 20 & 3;
+		$zNoise = $hash >> 22 & 3;
 		if($xNoise == 3){
 			$xNoise = 1;
 		}

@@ -36,7 +36,7 @@ namespace pocketmine {
 
 	require_once __DIR__ . '/VersionInfo.php';
 
-	const MIN_PHP_VERSION = "8.1.0";
+	const MIN_PHP_VERSION = "8.6.0";
 
 	/**
 	 * @param string $message
@@ -79,13 +79,14 @@ namespace pocketmine {
 			"crypto" => "php-crypto",
 			"ctype" => "ctype",
 			"date" => "Date",
+			"encoding" => "Encoding",
 			"hash" => "Hash",
 			"json" => "JSON",
 			"mbstring" => "Multibyte String",
 			"openssl" => "OpenSSL",
+			"parallel" => "parallel",
 			"pcre" => "PCRE",
 			"phar" => "Phar",
-			"pthreads" => "pthreads",
 			"reflection" => "Reflection",
 			"sockets" => "Sockets",
 			"spl" => "SPL",
@@ -97,16 +98,6 @@ namespace pocketmine {
 		foreach($extensions as $ext => $name){
 			if(!extension_loaded($ext)){
 				$messages[] = "Unable to find the $name ($ext) extension.";
-			}
-		}
-
-		if(extension_loaded("pthreads")){
-			$pthreads_version = phpversion("pthreads");
-			if(substr_count($pthreads_version, ".") < 2){
-				$pthreads_version = "0.$pthreads_version";
-			}
-			if(version_compare($pthreads_version, "4.0.0") < 0 || version_compare($pthreads_version, "5.0.0") > 0){
-				$messages[] = "pthreads ^4.0.0 is required, while you have $pthreads_version.";
 			}
 		}
 
@@ -139,7 +130,7 @@ namespace pocketmine {
 	 * @return void
 	 */
 	function emit_performance_warnings(\Logger $logger){
-		if(PHP_DEBUG !== 0){
+		if((bool) PHP_DEBUG){
 			$logger->warning("This PHP binary was compiled in debug mode. This has a major impact on performance.");
 		}
 		if(extension_loaded("xdebug")){
@@ -156,20 +147,10 @@ namespace pocketmine {
 		}
 		if(function_exists('opcache_get_status') && ($opcacheStatus = opcache_get_status(false)) !== false){
 			$jitEnabled = $opcacheStatus["jit"]["on"] ?? false;
-			if($jitEnabled !== false){
-				$logger->warning(<<<'JIT_WARNING'
-
-
-	--------------------------------------- ! WARNING ! ---------------------------------------
-	You're using PHP 8.0 with JIT enabled. This provides significant performance improvements.
-	HOWEVER, it is EXPERIMENTAL, and has already been seen to cause weird and unexpected bugs.
-	Proceed with caution.
-	If you want to report any bugs, make sure to mention that you are using PHP 8.0 with JIT.
-	To turn off JIT, change `opcache.jit` to `0` in your php.ini file.
-	-------------------------------------------------------------------------------------------
-
-JIT_WARNING
-);
+			$logger->debug("PHP " . PHP_VERSION . ", JIT: " . ($jitEnabled ? (string) ini_get("opcache.jit") : "off"));
+			//tracing: php/php-src#26520 and php/php-src#26394, open when this was written
+			if($jitEnabled && in_array(php_uname("m"), ["arm64", "aarch64"], true)){
+				$logger->warning("JIT is enabled on an ARM processor, where PHP has open bugs that can crash the server or damage worlds. To turn it off, set `opcache.jit` to `disable` in php.ini and change `opcache.cache_id`.");
 			}
 		}
 	}

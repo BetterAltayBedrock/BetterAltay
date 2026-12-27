@@ -5,6 +5,7 @@ $finder = PhpCsFixer\Finder::create()
 	->in(__DIR__ . '/build')
 	->in(__DIR__ . '/tests')
 	->notPath('plugins/DevTools')
+	->notPath('#^BetterAltay/#') //src/BetterAltay follows PER Coding Style, see its .editorconfig
 	->notPath('preprocessor')
 	->notContains('#ifndef COMPILE') //preprocessor will break if these are changed
 	->notName('PocketMine.php');

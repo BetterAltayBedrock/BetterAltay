@@ -56,6 +56,9 @@ class OdicValidator implements Validator{
 
 			try{
 				$publicKey = openssl_pkey_get_public($this->pem);
+				if($publicKey === false){
+					throw new VerifyLoginException("The key of the authentication service cannot be read");
+				}
 				$oidcData = JWT::decode($this->token->getJwt(), new Key($publicKey, 'RS256'));
 			}catch(\Exception $e){
 				throw new VerifyLoginException($e->getMessage(), 0, $e);

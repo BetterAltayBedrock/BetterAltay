@@ -118,7 +118,7 @@ class Lava extends Liquid{
 		$entity->resetFallDistance();
 	}
 
-	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, Player $player = null) : bool{
+	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, ?Player $player = null) : bool{
 		$ret = $this->getLevelNonNull()->setBlock($this, $this, true, false);
 		$this->getLevelNonNull()->scheduleDelayedBlockUpdate($this, $this->tickRate());
 

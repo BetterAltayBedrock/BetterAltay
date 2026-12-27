@@ -17,7 +17,7 @@ if exist bin\php\php.exe (
 
 if "%PHP_BINARY%"=="" (
 	echo Couldn't find a PHP binary in system PATH or "%~dp0bin\php"
-	echo Please refer to the installation instructions at https://doc.pmmp.io/en/rtfd/installation.html
+	echo Download it from https://github.com/BetterAltayBedrock/PHPBuild/releases
 	pause
 	exit 1
 )
@@ -29,7 +29,7 @@ if exist BetterAltay.phar (
         set POCKETMINE_FILE=src\pocketmine\PocketMine.php
     ) else (
       echo BetterAltay.phar not found
-    	echo Downloads can be found at https://github.com/Benedikt05/BetterAltay/releases
+    	echo Downloads can be found at https://github.com/BetterAltayBedrock/BetterAltay/releases
     	pause
     	exit 1
     )

@@ -68,7 +68,7 @@ class MonsterSpawner extends Transparent{
 		return mt_rand(15, 43);
 	}
 
-	public function onActivate(Item $item, Player $player = null) : bool{
+	public function onActivate(Item $item, ?Player $player = null) : bool{
 		if($item instanceof SpawnEgg){
 			/** @var MobSpawner $tile */
 			$tile = Tile::createTile(Tile::MOB_SPAWNER, $this->level, MobSpawner::createNBT($this));

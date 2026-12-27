@@ -31,9 +31,9 @@ use pocketmine\level\Level;
 use pocketmine\level\sound\FizzSound;
 use pocketmine\math\AxisAlignedBB;
 use pocketmine\math\Vector3;
+use pocketmine\utils\Utils;
 use function array_fill;
 use function intdiv;
-use function lcg_value;
 use function min;
 
 abstract class Liquid extends Transparent{
@@ -447,7 +447,7 @@ abstract class Liquid extends Transparent{
 		$ev->call();
 		if(!$ev->isCancelled()){
 			$this->level->setBlock($this, $ev->getNewState(), true, true);
-			$this->level->addSound(new FizzSound($this->add(0.5, 0.5, 0.5), 2.6 + (lcg_value() - lcg_value()) * 0.8));
+			$this->level->addSound(new FizzSound($this->add(0.5, 0.5, 0.5), 2.6 + (Utils::randomFloat() - Utils::randomFloat()) * 0.8));
 		}
 		return true;
 	}

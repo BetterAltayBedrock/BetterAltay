@@ -15,7 +15,7 @@ if($php -ne ""){
 	$binary = "php"
 }else{
 	echo "Couldn't find a PHP binary in system PATH or $pwd\bin\php"
-	echo "Please refer to the installation instructions at https://doc.pmmp.io/en/rtfd/installation.html"
+	echo "Download it from https://github.com/BetterAltayBedrock/PHPBuild/releases"
 	pause
 	exit 1
 }
@@ -25,7 +25,7 @@ if($file -eq ""){
 	    $file = "BetterAltay.phar"
 	}else{
 	    echo "BetterAltay.phar not found"
-	    echo "Downloads can be found at https://github.com/Benedikt05/BetterAltay/releases"
+	    echo "Downloads can be found at https://github.com/BetterAltayBedrock/BetterAltay/releases"
 	    pause
 	    exit 1
 	}

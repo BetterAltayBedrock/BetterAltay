@@ -55,7 +55,7 @@ class Portal extends Flowable{
 		return false;
 	}
 
-	public function onBreak(Item $item, Player $player = null) : bool{
+	public function onBreak(Item $item, ?Player $player = null) : bool{
 		$result = parent::onBreak($item, $player);
 
 		foreach($this->getHorizontalSides() as $side){

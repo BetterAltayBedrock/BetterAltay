@@ -48,10 +48,29 @@ To get started with BetterAltay, follow these steps:
 
 1. **Download the latest `BetterAltay.phar` file** from the [Releases](https://github.com/BetterAltayBedrock/BetterAltay/releases) page.
 2. **Download the `start.sh`, `start.cmd`, or `start.ps1`** from this repository and place it in the same directory as the `BetterAltay.phar` file.
-3. **Obtain the PHP binaries** from [BetterAltayBedrock/PHP-Binaries](https://github.com/BetterAltayBedrock/PHP-Binaries/releases/tag/pm3-php-8.2-latest) and extract them to your server directory.
+3. **Obtain the PHP 8.6 binary** for your platform from [BetterAltayBedrock/PHPBuild](https://github.com/BetterAltayBedrock/PHPBuild/releases) and extract it in your server directory. Other PHP binaries do not work, because they lack the extensions that BetterAltay needs.
 4. **Run the server** using `start.sh` (Linux/macOS) or `start.cmd` (Windows).
 
 ---
+
+## 🌐 Network Settings
+
+These settings of `server.properties` control how players find and join the server:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `nethernet-enabled` | `on` | Accepts players over NetherNet, the transport of the game |
+| `nethernet-lan` | `on` | Shows the server in the LAN tab of the local network (UDP 7551) |
+| `nethernet-xbox` | `off` | Publishes the server on Xbox Live. The first start shows a code to sign in with. Use an account that you do not play with |
+| `nethernet-xbox-audience` | `friends` | Who finds it there: `friends`, `friends-of-friends` or `invite-only` |
+| `nethernet-signaling-port` | `0` | TCP port that players enter. `0` uses `server-port` |
+| `nethernet-session-port` | `0` | UDP port of the game traffic. `0` uses `server-port` |
+| `nethernet-network-id` | `0` | Number of the server on the local network. `0` takes a random one |
+| `nethernet-advertised-addresses` | | Up to 4 public IP addresses that players also try, separated by commas |
+| `nethernet-join-rate-per-address` | `5` | Joins per second that one IP address may try. `0` is no limit |
+| `nethernet-join-rate-total` | `30` | Joins per second that all players together may try. `0` is no limit |
+
+`nethernet-xbox.token` keeps the Xbox account signed in. Do not share it: whoever has it has the account.
 
 ## 💬 Join Our Community
 

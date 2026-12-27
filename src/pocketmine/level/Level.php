@@ -101,6 +101,7 @@ use pocketmine\tile\Tile;
 use pocketmine\timings\Timings;
 use pocketmine\utils\Random;
 use pocketmine\utils\ReversePriorityQueue;
+use pocketmine\utils\Utils;
 use pocketmine\utils\WeightedRandomItem;
 use SplFixedArray;
 use SplPriorityQueue;
@@ -120,7 +121,6 @@ use function gettype;
 use function is_a;
 use function is_array;
 use function is_object;
-use function lcg_value;
 use function max;
 use function microtime;
 use function min;
@@ -558,7 +558,7 @@ class Level implements ChunkManager, Metadatable{
 	 *
 	 * @return void
 	 */
-	public function addSound(Sound $sound, array $players = null){
+	public function addSound(Sound $sound, ?array $players = null){
 		$pk = $sound->encode();
 		if(!is_array($pk)){
 			$pk = [$pk];
@@ -579,7 +579,7 @@ class Level implements ChunkManager, Metadatable{
 	 *
 	 * @return void
 	 */
-	public function addParticle(Particle $particle, array $players = null){
+	public function addParticle(Particle $particle, ?array $players = null){
 		$pk = $particle->encode();
 		if(!is_array($pk)){
 			$pk = [$pk];
@@ -1833,13 +1833,13 @@ class Level implements ChunkManager, Metadatable{
 	/**
 	 * @return ItemEntity|null
 	 */
-	public function dropItem(Vector3 $source, Item $item, Vector3 $motion = null, int $delay = 10){
-		$motion = $motion ?? new Vector3(lcg_value() * 0.2 - 0.1, 0.2, lcg_value() * 0.2 - 0.1);
+	public function dropItem(Vector3 $source, Item $item, ?Vector3 $motion = null, int $delay = 10){
+		$motion = $motion ?? new Vector3(Utils::randomFloat() * 0.2 - 0.1, 0.2, Utils::randomFloat() * 0.2 - 0.1);
 		$itemTag = $item->nbtSerialize();
 		$itemTag->setName("Item");
 
 		if(!$item->isNull()){
-			$nbt = Entity::createBaseNBT($source, $motion, lcg_value() * 360, 0);
+			$nbt = Entity::createBaseNBT($source, $motion, Utils::randomFloat() * 360, 0);
 			$nbt->setShort("Health", 5);
 			$nbt->setShort("PickupDelay", $delay);
 			$nbt->setTag($itemTag);
@@ -1867,8 +1867,8 @@ class Level implements ChunkManager, Metadatable{
 		foreach(ExperienceOrb::splitIntoOrbSizes($amount) as $split){
 			$nbt = Entity::createBaseNBT(
 				$pos,
-				$this->temporalVector->setComponents((lcg_value() * 0.2 - 0.1) * 2, lcg_value() * 0.4, (lcg_value() * 0.2 - 0.1) * 2),
-				lcg_value() * 360,
+				$this->temporalVector->setComponents((Utils::randomFloat() * 0.2 - 0.1) * 2, Utils::randomFloat() * 0.4, (Utils::randomFloat() * 0.2 - 0.1) * 2),
+				Utils::randomFloat() * 360,
 				0
 			);
 			$nbt->setShort(ExperienceOrb::TAG_VALUE_PC, $split);
@@ -1914,7 +1914,7 @@ class Level implements ChunkManager, Metadatable{
 	 *
 	 * @param Item $item reference parameter (if null, can break anything)
 	 */
-	public function useBreakOn(Vector3 $vector, Item &$item = null, Player $player = null, bool $createParticles = false) : bool{
+	public function useBreakOn(Vector3 $vector, ?Item &$item = null, ?Player $player = null, bool $createParticles = false) : bool{
 		$target = $this->getBlock($vector);
 		$affectedBlocks = $target->getAffectedBlocks();
 
@@ -2020,7 +2020,7 @@ class Level implements ChunkManager, Metadatable{
 	 * @param Player|null $player default null
 	 * @param bool        $playSound Whether to play a block-place sound if the block was placed successfully.
 	 */
-	public function useItemOn(Vector3 $vector, Item &$item, int $face, Vector3 $clickVector = null, Player $player = null, bool $playSound = false) : bool{
+	public function useItemOn(Vector3 $vector, Item &$item, int $face, ?Vector3 $clickVector = null, ?Player $player = null, bool $playSound = false) : bool{
 		$blockClicked = $this->getBlock($vector);
 		$blockReplace = $blockClicked->getSide($face);
 
@@ -2151,7 +2151,7 @@ class Level implements ChunkManager, Metadatable{
 	 *
 	 * @return Entity[]
 	 */
-	public function getCollidingEntities(AxisAlignedBB $bb, Entity $entity = null) : array{
+	public function getCollidingEntities(AxisAlignedBB $bb, ?Entity $entity = null) : array{
 		$nearby = [];
 
 		if($entity === null or $entity->canCollide){
@@ -2180,7 +2180,7 @@ class Level implements ChunkManager, Metadatable{
 	 *
 	 * @return Entity[]
 	 */
-	public function getNearbyEntities(AxisAlignedBB $bb, Entity $entity = null) : array{
+	public function getNearbyEntities(AxisAlignedBB $bb, ?Entity $entity = null) : array{
 		$nearby = [];
 
 		$minX = ((int) floor($bb->minX - 2)) >> 4;
@@ -2584,7 +2584,7 @@ class Level implements ChunkManager, Metadatable{
 	 *
 	 * @return void
 	 */
-	public function setChunk(int $chunkX, int $chunkZ, Chunk $chunk = null, bool $deleteEntitiesAndTiles = true){
+	public function setChunk(int $chunkX, int $chunkZ, ?Chunk $chunk = null, bool $deleteEntitiesAndTiles = true){
 		if($chunk === null){
 			return;
 		}

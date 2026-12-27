@@ -62,7 +62,7 @@ class SnowLayer extends Flowable{
 		return $b->isSolid() or ($b->getId() === $this->getId() and $b->getDamage() === 7);
 	}
 
-	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, Player $player = null) : bool{
+	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, ?Player $player = null) : bool{
 		if($blockReplace->getId() === $this->getId() and $blockReplace->getDamage() < 7){
 			$this->setDamage($blockReplace->getDamage() + 1);
 		}

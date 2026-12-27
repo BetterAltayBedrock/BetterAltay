@@ -53,7 +53,7 @@ class Block extends Position implements BlockIds, Metadatable{
 	 *
 	 * This function redirects to {@link BlockFactory#get}.
 	 */
-	public static function get(int $id, int $meta = 0, Position $pos = null) : Block{
+	public static function get(int $id, int $meta = 0, ?Position $pos = null) : Block{
 		return BlockFactory::get($id, $meta, $pos);
 	}
 
@@ -78,7 +78,7 @@ class Block extends Position implements BlockIds, Metadatable{
 	 * @param string|null $name English name of the block type (TODO: implement translations)
 	 * @param int         $itemId The item ID of the block type, used for block picking and dropping items.
 	 */
-	public function __construct(int $id, int $meta = 0, string $name = null, int $itemId = null){
+	public function __construct(int $id, int $meta = 0, ?string $name = null, ?int $itemId = null){
 		$this->id = $id;
 		$this->meta = $meta;
 		$this->fallbackName = $name;
@@ -155,7 +155,7 @@ class Block extends Position implements BlockIds, Metadatable{
 	/**
 	 * Places the Block, using block space and block target, and side. Returns if the block has been placed.
 	 */
-	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, Player $player = null) : bool{
+	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, ?Player $player = null) : bool{
 		return $this->getLevelNonNull()->setBlock($this, $this, true, true);
 	}
 
@@ -205,7 +205,7 @@ class Block extends Position implements BlockIds, Metadatable{
 	/**
 	 * Do the actions needed so the block is broken with the Item
 	 */
-	public function onBreak(Item $item, Player $player = null) : bool{
+	public function onBreak(Item $item, ?Player $player = null) : bool{
 		return $this->getLevelNonNull()->setBlock($this, BlockFactory::get(Block::AIR), true, true);
 	}
 
@@ -264,7 +264,7 @@ class Block extends Position implements BlockIds, Metadatable{
 	/**
 	 * Do actions when activated by Item. Returns if it has done anything
 	 */
-	public function onActivate(Item $item, Player $player = null) : bool{
+	public function onActivate(Item $item, ?Player $player = null) : bool{
 		return false;
 	}
 

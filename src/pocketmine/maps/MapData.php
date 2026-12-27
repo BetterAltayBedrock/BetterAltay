@@ -316,15 +316,15 @@ class MapData{
 	}
 
 	public function getMapInfo(Player $player) : MapInfo{
-		if(!isset($this->playersMap[spl_object_hash($player)])){
-			$this->playersMap[spl_object_hash($player)] = new MapInfo($player);
+		if(!isset($this->playersMap[spl_object_id($player)])){
+			$this->playersMap[spl_object_id($player)] = new MapInfo($player);
 
 			$mo = new MapTrackedObject();
 			$mo->entityUniqueId = $player->getId();
 			$mo->type = MapTrackedObject::TYPE_ENTITY;
 			$this->trackedObjects[$player->getName()] = $mo;
 		}
-		return $this->playersMap[spl_object_hash($player)];
+		return $this->playersMap[spl_object_id($player)];
 	}
 
 	/**
@@ -357,7 +357,7 @@ class MapData{
 	 * @param Map    $mapStack
 	 */
 	public function updateVisiblePlayers(Player $player, Map $mapStack){
-		if(!isset($this->playersMap[$hash = spl_object_hash($player)])){
+		if(!isset($this->playersMap[$hash = spl_object_id($player)])){
 			$this->playersMap[$hash] = new MapInfo($player);
 			$mo = new MapTrackedObject();
 			$mo->entityUniqueId = $player->getId();
@@ -373,7 +373,7 @@ class MapData{
 						$this->updateDecorations(MapDecoration::TYPE_PLAYER, $pi->level, $pi->getName(), $pi->getFloorX(), $pi->getFloorZ(), $pi->getYaw());
 					}
 				}else{
-					unset($this->playersMap[spl_object_hash($pi)]);
+					unset($this->playersMap[spl_object_id($pi)]);
 				}
 			}
 		}

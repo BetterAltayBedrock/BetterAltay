@@ -120,7 +120,7 @@ abstract class Fence extends Transparent{
 		return $block instanceof static or $block instanceof FenceGate or ($block->isSolid() and !$block->isTransparent());
 	}
 
-	public function onActivate(Item $item, Player $player = null) : bool{
+	public function onActivate(Item $item, ?Player $player = null) : bool{
 		if($player !== null){
 			$knot = LeashKnot::getKnotFromPosition($player->level, $this);
 			$f = 7.0;

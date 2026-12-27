@@ -52,7 +52,7 @@ abstract class Task{
 	/**
 	 * @return void
 	 */
-	final public function setHandler(TaskHandler $taskHandler = null){
+	final public function setHandler(?TaskHandler $taskHandler = null){
 		if($this->taskHandler === null or $taskHandler === null){
 			$this->taskHandler = $taskHandler;
 		}

@@ -24,7 +24,6 @@ declare(strict_types=1);
 namespace pocketmine\utils;
 
 use function array_merge;
-use function curl_close;
 use function curl_error;
 use function curl_exec;
 use function curl_getinfo;
@@ -209,7 +208,7 @@ class Internet{
 	 *
 	 * @throws InternetException if a cURL error occurs
 	 */
-	public static function simpleCurl(string $page, $timeout = 10, array $extraHeaders = [], array $extraOpts = [], callable $onSuccess = null){
+	public static function simpleCurl(string $page, $timeout = 10, array $extraHeaders = [], array $extraOpts = [], ?callable $onSuccess = null){
 		if(!self::$online){
 			throw new InternetException("Cannot execute web request while offline");
 		}
@@ -232,34 +231,30 @@ class Internet{
 				CURLOPT_HTTPHEADER => array_merge(["User-Agent: Mozilla/5.0 (Windows NT 6.1; WOW64; rv:12.0) Gecko/20100101 Firefox/12.0 " . NAME . "/" . VERSION], $extraHeaders),
 				CURLOPT_HEADER => true
 			]);
-		try{
-			$raw = curl_exec($ch);
-			if($raw === false){
-				throw new InternetException(curl_error($ch));
-			}
-			if(!is_string($raw)) throw new AssumptionFailedError("curl_exec() should return string|false when CURLOPT_RETURNTRANSFER is set");
-			$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-			if(!is_int($httpCode)) throw new AssumptionFailedError("curl_getinfo(CURLINFO_HTTP_CODE) always returns int");
-			$headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
-			$rawHeaders = substr($raw, 0, $headerSize);
-			$body = substr($raw, $headerSize);
-			$headers = [];
-			foreach(explode("\r\n\r\n", $rawHeaders) as $rawHeaderGroup){
-				$headerGroup = [];
-				foreach(explode("\r\n", $rawHeaderGroup) as $line){
-					$nameValue = explode(":", $line, 2);
-					if(isset($nameValue[1])){
-						$headerGroup[trim(strtolower($nameValue[0]))] = trim($nameValue[1]);
-					}
-				}
-				$headers[] = $headerGroup;
-			}
-			if($onSuccess !== null){
-				$onSuccess($ch);
-			}
-			return [$body, $headers, $httpCode];
-		}finally{
-			curl_close($ch);
+		$raw = curl_exec($ch);
+		if($raw === false){
+			throw new InternetException(curl_error($ch));
 		}
+		if(!is_string($raw)) throw new AssumptionFailedError("curl_exec() should return string|false when CURLOPT_RETURNTRANSFER is set");
+		$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+		if(!is_int($httpCode)) throw new AssumptionFailedError("curl_getinfo(CURLINFO_HTTP_CODE) always returns int");
+		$headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+		$rawHeaders = substr($raw, 0, $headerSize);
+		$body = substr($raw, $headerSize);
+		$headers = [];
+		foreach(explode("\r\n\r\n", $rawHeaders) as $rawHeaderGroup){
+			$headerGroup = [];
+			foreach(explode("\r\n", $rawHeaderGroup) as $line){
+				$nameValue = explode(":", $line, 2);
+				if(isset($nameValue[1])){
+					$headerGroup[trim(strtolower($nameValue[0]))] = trim($nameValue[1]);
+				}
+			}
+			$headers[] = $headerGroup;
+		}
+		if($onSuccess !== null){
+			$onSuccess($ch);
+		}
+		return [$body, $headers, $httpCode];
 	}
 }

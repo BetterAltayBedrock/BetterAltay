@@ -47,7 +47,7 @@ use function base64_encode;
 use function get_class;
 use function implode;
 use function rtrim;
-use function spl_object_hash;
+use function spl_object_id;
 use function substr;
 use function unserialize;
 use const pocketmine\COMPOSER_AUTOLOADER_PATH;
@@ -61,6 +61,9 @@ class RakLibInterface implements ServerInstance, AdvancedSourceInterface{
 	private const MCPE_RAKNET_PROTOCOL_VERSION = 11;
 
 	private const MCPE_RAKNET_PACKET_ID = "\xfe";
+
+	/** Path in pocketmine.yml of whether this transport is used. */
+	public const PROPERTY_ENABLED = "network.raklib.enabled";
 
 	/** @var Server */
 	private $server;
@@ -132,7 +135,7 @@ class RakLibInterface implements ServerInstance, AdvancedSourceInterface{
 	public function closeSession(string $identifier, string $reason) : void{
 		if(isset($this->players[$identifier])){
 			$player = $this->players[$identifier];
-			unset($this->identifiers[spl_object_hash($player)]);
+			unset($this->identifiers[spl_object_id($player)]);
 			unset($this->players[$identifier]);
 			unset($this->identifiersACK[$identifier]);
 			$player->close($player->getLeaveMessage(), $reason);
@@ -140,7 +143,7 @@ class RakLibInterface implements ServerInstance, AdvancedSourceInterface{
 	}
 
 	public function close(Player $player, string $reason = "unknown reason"){
-		if(isset($this->identifiers[$h = spl_object_hash($player)])){
+		if(isset($this->identifiers[$h = spl_object_id($player)])){
 			unset($this->players[$this->identifiers[$h]]);
 			unset($this->identifiersACK[$this->identifiers[$h]]);
 			$this->interface->closeSession($this->identifiers[$h], $reason);
@@ -170,7 +173,7 @@ class RakLibInterface implements ServerInstance, AdvancedSourceInterface{
 		$player = new $class($this, $ev->getAddress(), $ev->getPort());
 		$this->players[$identifier] = $player;
 		$this->identifiersACK[$identifier] = 0;
-		$this->identifiers[spl_object_hash($player)] = $identifier;
+		$this->identifiers[spl_object_id($player)] = $identifier;
 		$this->server->addPlayer($player);
 	}
 
@@ -197,7 +200,8 @@ class RakLibInterface implements ServerInstance, AdvancedSourceInterface{
 				$logger->debug("Packet " . (isset($pk) ? get_class($pk) : "unknown") . ": " . base64_encode($packet->buffer));
 				$logger->logException($e);
 
-				if((bool) $this->server->internalErrorKick === false){
+				//nothing can be sent to who did not log in yet
+				if((bool) $this->server->internalErrorKick === false && $player->loggedIn){
 					$player->sendMessage("Internal server error");
 				}else{
 					$address = $player->getAddress();
@@ -267,7 +271,7 @@ class RakLibInterface implements ServerInstance, AdvancedSourceInterface{
 	}
 
 	public function putPacket(Player $player, DataPacket $packet, bool $needACK = false, bool $immediate = true){
-		if(isset($this->identifiers[$h = spl_object_hash($player)])){
+		if(isset($this->identifiers[$h = spl_object_id($player)])){
 			$identifier = $this->identifiers[$h];
 			if(!$packet->isEncoded){
 				$packet->encode();

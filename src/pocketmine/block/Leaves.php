@@ -163,7 +163,7 @@ class Leaves extends Transparent{
 		}
 	}
 
-	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, Player $player = null) : bool{
+	public function place(Item $item, Block $blockReplace, Block $blockClicked, int $face, Vector3 $clickVector, ?Player $player = null) : bool{
 		$this->meta |= 0x04;
 		return $this->getLevelNonNull()->setBlock($this, $this, true);
 	}

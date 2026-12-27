@@ -391,7 +391,7 @@ class BlockFactory{
 	/**
 	 * Returns a new Block instance with the specified ID, meta and position.
 	 */
-	public static function get(int $id, int $meta = 0, Position $pos = null) : Block{
+	public static function get(int $id, int $meta = 0, ?Position $pos = null) : Block{
 		if($meta < 0 or $meta > 0xf){
 			throw new InvalidArgumentException("Block meta value $meta is out of bounds");
 		}

@@ -23,30 +23,37 @@ declare(strict_types=1);
 
 namespace pocketmine\scheduler;
 
+use BetterAltay\Thread\Signal\ChannelReader;
+use BetterAltay\Thread\Task\TaskCopy;
+use BetterAltay\Thread\Task\TaskMessage;
+use BetterAltay\Thread\Task\TaskMessageType;
+use BetterAltay\Thread\Task\TaskStatus;
 use ClassLoader;
 use Closure;
 use InvalidArgumentException;
+use parallel\Channel;
 use pocketmine\Server;
 use pocketmine\utils\Utils;
 use ReflectionClass;
-use ReflectionException;
 use Threaded;
 use ThreadedLogger;
 use function array_keys;
 use function assert;
 use function count;
-use function spl_object_hash;
+use function spl_object_id;
 use function time;
 use const PHP_INT_MAX;
-use const PTHREADS_INHERIT_CONSTANTS;
-use const PTHREADS_INHERIT_INI;
 
 /**
  * Manages general-purpose worker threads used for processing asynchronous tasks, and the tasks submitted to those
  * workers.
  */
 class AsyncPool{
-	private const WORKER_START_OPTIONS = PTHREADS_INHERIT_INI | PTHREADS_INHERIT_CONSTANTS;
+	/** How long removeTasks() waits for news of the tasks that run before it cancels again. */
+	private const REMOVE_WAIT_MICROSECONDS = 25000;
+
+	/** A worker without tasks for this long is stopped. */
+	private const WORKER_IDLE_SECONDS = 300;
 
 	/** @var Server */
 	private $server;
@@ -95,12 +102,23 @@ class AsyncPool{
 	 */
 	private $workerStartHooks = [];
 
+	/** @var Channel What the workers say about their tasks */
+	private $messages;
+	/**
+	 * @var TaskMessage[] Messages that were taken out of the channel and not dealt with
+	 * @phpstan-var array<int, TaskMessage>
+	 */
+	private $receivedMessages = [];
+	/** @var int The key of the first of them */
+	private $nextMessage = 0;
+
 	public function __construct(Server $server, int $size, int $workerMemoryLimit, ClassLoader $classLoader, ThreadedLogger $logger){
 		$this->server = $server;
 		$this->size = $size;
 		$this->workerMemoryLimit = $workerMemoryLimit;
 		$this->classLoader = $classLoader;
 		$this->logger = $logger;
+		$this->messages = new Channel(Channel::Infinite);
 	}
 
 	/**
@@ -129,7 +147,7 @@ class AsyncPool{
 	 */
 	public function addWorkerStartHook(Closure $hook) : void{
 		Utils::validateCallableSignature(function(int $worker) : void{ }, $hook);
-		$this->workerStartHooks[spl_object_hash($hook)] = $hook;
+		$this->workerStartHooks[spl_object_id($hook)] = $hook;
 		foreach($this->workers as $i => $worker){
 			$hook($i);
 		}
@@ -141,7 +159,7 @@ class AsyncPool{
 	 * @phpstan-param Closure(int $workerId) : void $hook
 	 */
 	public function removeWorkerStartHook(Closure $hook) : void{
-		unset($this->workerStartHooks[spl_object_hash($hook)]);
+		unset($this->workerStartHooks[spl_object_id($hook)]);
 	}
 
 	/**
@@ -160,9 +178,9 @@ class AsyncPool{
 	private function getWorker(int $worker) : AsyncWorker{
 		if(!isset($this->workers[$worker])){
 			$this->workerUsage[$worker] = 0;
-			$this->workers[$worker] = new AsyncWorker($this->logger, $worker, $this->workerMemoryLimit);
+			$this->workers[$worker] = new AsyncWorker($this->logger, $worker, $this->workerMemoryLimit, $this->messages);
 			$this->workers[$worker]->setClassLoader($this->classLoader);
-			$this->workers[$worker]->start(self::WORKER_START_OPTIONS);
+			$this->workers[$worker]->start();
 
 			foreach($this->workerStartHooks as $hook){
 				$hook($worker);
@@ -187,12 +205,19 @@ class AsyncPool{
 		$taskId = $this->nextTaskId++;
 		$task->setTaskId($taskId);
 
-		$this->tasks[$taskId] = $task;
-
-		$this->getWorker($worker)->stack($task);
-		$this->workerUsage[$worker]++;
-		$this->taskWorkers[$taskId] = $worker;
+		$this->giveTaskToWorker($taskId, $task, $worker);
 		$this->workerLastUsed[$worker] = time();
+	}
+
+	private function giveTaskToWorker(int $taskId, AsyncTask $task, int $worker) : void{
+		$asyncWorker = $this->getWorker($worker);
+		$task->worker = $asyncWorker;
+		$task->setStatus(TaskStatus::Waiting);
+		$asyncWorker->submitTask($taskId, $task);
+
+		$this->tasks[$taskId] = $task;
+		$this->taskWorkers[$taskId] = $worker;
+		$this->workerUsage[$worker]++;
 	}
 
 	/**
@@ -243,19 +268,12 @@ class AsyncPool{
 	}
 
 	/**
-	 * Removes a completed or crashed task from the pool.
+	 * Removes a task that ended or will not run from the pool.
 	 */
-	private function removeTask(AsyncTask $task, bool $force = false) : void{
-		if(isset($this->taskWorkers[$task->getTaskId()])){
-			if(!$force and ($task->isRunning() or !$task->isGarbage())){
-				return;
-			}
-			$this->workerUsage[$this->taskWorkers[$task->getTaskId()]]--;
-		}
-
-		$task->removeDanglingStoredObjects();
-		unset($this->tasks[$task->getTaskId()]);
-		unset($this->taskWorkers[$task->getTaskId()]);
+	private function removeTask(int $taskId) : void{
+		$this->tasks[$taskId]->removeDanglingStoredObjects();
+		$this->workerUsage[$this->taskWorkers[$taskId]]--;
+		unset($this->tasks[$taskId], $this->taskWorkers[$taskId]);
 	}
 
 	/**
@@ -264,76 +282,132 @@ class AsyncPool{
 	 */
 	public function removeTasks() : void{
 		foreach($this->workers as $worker){
-			/** @var AsyncTask $task */
-			while(($task = $worker->unstack()) !== null){
+			while(($taskId = $worker->takeWaitingTask()) !== null){
 				//cancelRun() is not strictly necessary here, but it might be used to inform plugins of the task state
 				//(i.e. it never executed).
-				assert($task instanceof AsyncTask);
-				$task->cancelRun();
-				$this->removeTask($task, true);
+				$this->tasks[$taskId]->cancelRun();
+				$this->removeTask($taskId);
 			}
 		}
-		do{
+
+		while(true){
+			//tasks that ended before they could be cancelled do not get their onCompletion() called either
 			foreach($this->tasks as $task){
 				$task->cancelRun();
-				$this->removeTask($task);
+			}
+			$this->collectTasks();
+			if(count($this->tasks) === 0){
+				break;
 			}
 
-			if(count($this->tasks) > 0){
-				Server::microSleep(25000);
+			$event = ChannelReader::pollFor($this->messages, self::REMOVE_WAIT_MICROSECONDS);
+			if($event !== null){
+				$this->receivedMessages[] = TaskMessage::decode($event->value);
 			}
-		}while(count($this->tasks) > 0);
-
-		for($i = 0; $i < $this->size; ++$i){
-			$this->workerUsage[$i] = 0;
-		}
-
-		$this->taskWorkers = [];
-		$this->tasks = [];
-
-		$this->collectWorkers();
-	}
-
-	/**
-	 * Collects garbage from running workers.
-	 */
-	private function collectWorkers() : void{
-		foreach($this->workers as $worker){
-			$worker->collect();
 		}
 	}
 
 	/**
-	 * Collects finished and/or crashed tasks from the workers, firing their on-completion hooks where appropriate.
-	 *
-	 * @throws ReflectionException
+	 * Tells the tasks that ended or published progress, and replaces workers that crashed.
 	 */
 	public function collectTasks() : void{
-		foreach($this->tasks as $task){
-			$task->checkProgressUpdates($this->server);
-			if($task->isGarbage() and !$task->isRunning() and !$task->isCrashed()){
-				if(!$task->hasCancelledRun()){
-					/*
-					 * It's possible for a task to submit a progress update and then finish before the progress
-					 * update is detected by the parent thread, so here we consume any missed updates.
-					 *
-					 * When this happens, it's possible for a progress update to arrive between the previous
-					 * checkProgressUpdates() call and the next isGarbage() call, causing progress updates to be
-					 * lost. Thus, it's necessary to do one last check here to make sure all progress updates have
-					 * been consumed before completing.
-					 */
-					$task->checkProgressUpdates($this->server);
-					$task->onCompletion($this->server);
-				}
-
-				$this->removeTask($task);
-			}elseif($task->isCrashed()){
-				$this->logger->critical("Could not execute asynchronous task " . (new ReflectionClass($task))->getShortName() . ": Task crashed");
-				$this->removeTask($task, true);
+		//looked at first, because what a worker said before it crashed is still in the channel
+		$crashedWorkers = [];
+		foreach($this->workers as $i => $worker){
+			if(!$worker->isRunning()){
+				$crashedWorkers[] = $i;
 			}
 		}
 
-		$this->collectWorkers();
+		//those of tasks that are submitted from here on wait for the next time
+		while(($event = ChannelReader::poll($this->messages)) !== null){
+			$this->receivedMessages[] = TaskMessage::decode($event->value);
+		}
+		while(isset($this->receivedMessages[$this->nextMessage])){
+			$message = $this->receivedMessages[$this->nextMessage];
+			unset($this->receivedMessages[$this->nextMessage++]);
+			$this->processMessage($message);
+		}
+
+		foreach($crashedWorkers as $i){
+			$this->replaceCrashedWorker($i);
+		}
+	}
+
+	private function processMessage(TaskMessage $message) : void{
+		$task = $this->tasks[$message->taskId] ?? null;
+		if($task === null){
+			return;
+		}
+
+		if($message->type === TaskMessageType::Progress){
+			$task->progressUpdates[] = $message->content;
+			$task->checkProgressUpdates($this->server);
+			return;
+		}
+
+		try{
+			if($message->content !== null){
+				TaskCopy::bring($task, $message->content);
+			}
+			if($message->content === null || $task->isCrashed()){
+				$this->reportCrash($task);
+			}elseif(!$task->hasCancelledRun()){
+				$task->onCompletion($this->server);
+			}
+		}finally{
+			$this->removeTask($message->taskId);
+		}
+	}
+
+	private function reportCrash(AsyncTask $task) : void{
+		$this->logger->critical("Could not execute asynchronous task " . (new ReflectionClass($task))->getShortName() . ": Task crashed");
+	}
+
+	/**
+	 * Something that PHP cannot recover from, such as a lack of memory, ended the thread. The task that did it is lost,
+	 * and those that waited go to a new worker.
+	 */
+	private function replaceCrashedWorker(int $worker) : void{
+		if(!isset($this->workers[$worker])){
+			return;
+		}
+
+		$crashedWorker = $this->workers[$worker];
+		$waiting = [];
+		while(($taskId = $crashedWorker->takeWaitingTask()) !== null){
+			$waiting[$taskId] = $this->tasks[$taskId];
+		}
+
+		$this->logger->critical("Asynchronous worker #$worker crashed");
+		$hasRunTasks = false;
+		foreach(array_keys($this->taskWorkers, $worker, true) as $taskId){
+			if(!isset($waiting[$taskId])){
+				$hasRunTasks = true;
+				$this->reportCrash($this->tasks[$taskId]);
+				$this->removeTask($taskId);
+			}
+		}
+
+		$crashedWorker->quit();
+		unset($this->workers[$worker]);
+
+		foreach($waiting as $taskId => $task){
+			//a worker that crashes before its first task would do so again
+			if(!$hasRunTasks || $task->hasCancelledRun()){
+				if(!$task->hasCancelledRun()){
+					$this->reportCrash($task);
+				}
+				$this->removeTask($taskId);
+				unset($waiting[$taskId]);
+			}
+		}
+		foreach($waiting as $taskId => $task){
+			$this->giveTaskToWorker($taskId, $task, $worker);
+		}
+		if(!isset($this->workers[$worker])){
+			unset($this->workerUsage[$worker], $this->workerLastUsed[$worker]);
+		}
 	}
 
 	/**
@@ -350,7 +424,7 @@ class AsyncPool{
 		$ret = 0;
 		$time = time();
 		foreach($this->workerUsage as $i => $usage){
-			if($usage === 0 and (!isset($this->workerLastUsed[$i]) or $this->workerLastUsed[$i] + 300 < $time)){
+			if($usage === 0 and (!isset($this->workerLastUsed[$i]) or $this->workerLastUsed[$i] + self::WORKER_IDLE_SECONDS < $time)){
 				$this->workers[$i]->quit();
 				unset($this->workers[$i], $this->workerUsage[$i], $this->workerLastUsed[$i]);
 				$ret++;
@@ -370,6 +444,7 @@ class AsyncPool{
 			$worker->quit();
 		}
 		$this->workers = [];
+		$this->workerUsage = [];
 		$this->workerLastUsed = [];
 	}
 }

@@ -24,7 +24,7 @@ declare(strict_types=1);
 namespace pocketmine;
 
 use pocketmine\utils\MainLogger;
-use function spl_object_hash;
+use function spl_object_id;
 
 class ThreadManager extends \Volatile{
 
@@ -56,7 +56,7 @@ class ThreadManager extends \Volatile{
 	 */
 	public function add($thread){
 		if($thread instanceof Thread or $thread instanceof Worker){
-			$this[spl_object_hash($thread)] = $thread;
+			$this[spl_object_id($thread)] = $thread;
 		}
 	}
 
@@ -67,7 +67,7 @@ class ThreadManager extends \Volatile{
 	 */
 	public function remove($thread){
 		if($thread instanceof Thread or $thread instanceof Worker){
-			unset($this[spl_object_hash($thread)]);
+			unset($this[spl_object_id($thread)]);
 		}
 	}
 

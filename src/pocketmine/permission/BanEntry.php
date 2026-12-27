@@ -91,7 +91,7 @@ class BanEntry{
 	/**
 	 * @return void
 	 */
-	public function setExpires(DateTime $date = null){
+	public function setExpires(?DateTime $date = null){
 		if($date !== null){
 			self::validateDate($date);
 		}

@@ -24,7 +24,9 @@ declare(strict_types=1);
 namespace pocketmine\scheduler;
 
 use BadMethodCallException;
+use BetterAltay\Thread\Task\TaskStatus;
 use InvalidStateException;
+use parallel\Sync;
 use pocketmine\Collectable;
 use pocketmine\Server;
 use pocketmine\utils\AssumptionFailedError;
@@ -50,8 +52,9 @@ use function unserialize;
  * If you want to store non-serializable objects to access when the task completes, store them using
  * {@link AsyncTask::storeLocal}.
  *
- * WARNING: As of pthreads v3.1.6, arrays are converted to Volatile objects when assigned as members of Threaded objects.
- * Keep this in mind when using arrays stored as members of your AsyncTask.
+ * The worker gets a copy of the task. What {@link AsyncTask::onRun} changes on it arrives at the original just before
+ * {@link AsyncTask::onCompletion}, not earlier: use {@link AsyncTask::publishProgress} for news in between, and a
+ * Threaded object as a member for something that both threads use at the same time.
  *
  * WARNING: Do not call PocketMine-MP API methods from other Threads!!
  */
@@ -63,10 +66,15 @@ abstract class AsyncTask extends Collectable{
 	 */
 	private static $threadLocalStorage;
 
+	/**
+	 * @internal Properties that each thread has its own value of.
+	 */
+	public const LOCAL_PROPERTIES = ["worker" => true, "progressUpdates" => true];
+
 	/** @var AsyncWorker|null $worker */
 	public $worker = null;
 
-	/** @var Threaded */
+	/** @var Threaded Progress that arrived at the main thread */
 	public $progressUpdates;
 
 	/** @var scalar|null */
@@ -75,6 +83,10 @@ abstract class AsyncTask extends Collectable{
 	private $serialized = false;
 	/** @var bool */
 	private $cancelRun = false;
+	/** @var Sync|null Whether the run was cancelled after the worker got the task */
+	private $cancelSignal = null;
+	/** @var Sync|null A TaskStatus */
+	private $status = null;
 	/** @var int|null */
 	private $taskId = null;
 
@@ -87,7 +99,7 @@ abstract class AsyncTask extends Collectable{
 	public function run(){
 		$this->result = null;
 
-		if(!$this->cancelRun){
+		if(!$this->hasCancelledRun()){
 			try{
 				$this->onRun();
 			}catch(Throwable $e){
@@ -100,7 +112,28 @@ abstract class AsyncTask extends Collectable{
 	}
 
 	public function isCrashed() : bool{
-		return $this->crashed or $this->isTerminated();
+		return $this->crashed;
+	}
+
+	/**
+	 * Whether a worker is running the task now.
+	 *
+	 * @return bool
+	 */
+	public function isRunning(){
+		return $this->status !== null && $this->status->get() === TaskStatus::Running->value;
+	}
+
+	/**
+	 * @internal Called by the pool and the worker.
+	 */
+	public function setStatus(TaskStatus $status) : void{
+		if($this->status === null){
+			$this->status = new Sync($status->value);
+			$this->cancelSignal = new Sync($this->cancelRun);
+		}else{
+			$this->status->set($status->value);
+		}
 	}
 
 	/**
@@ -119,10 +152,11 @@ abstract class AsyncTask extends Collectable{
 	 */
 	public function cancelRun(){
 		$this->cancelRun = true;
+		$this->cancelSignal?->set(true);
 	}
 
 	public function hasCancelledRun() : bool{
-		return $this->cancelRun;
+		return $this->cancelRun || ($this->cancelSignal !== null && $this->cancelSignal->get());
 	}
 
 	public function hasResult() : bool{
@@ -217,7 +251,11 @@ abstract class AsyncTask extends Collectable{
 	 * @return void
 	 */
 	public function publishProgress($progress){
-		$this->progressUpdates[] = serialize($progress);
+		if($this->worker !== null and $this->worker === Thread::getCurrentThread()){
+			$this->worker->sendTaskProgress(serialize($progress));
+		}else{
+			$this->progressUpdates[] = serialize($progress);
+		}
 	}
 
 	/**

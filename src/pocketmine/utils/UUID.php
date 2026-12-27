@@ -47,7 +47,7 @@ class UUID{
 	/** @var int */
 	private $version;
 
-	public function __construct(int $part1 = 0, int $part2 = 0, int $part3 = 0, int $part4 = 0, int $version = null){
+	public function __construct(int $part1 = 0, int $part2 = 0, int $part3 = 0, int $part4 = 0, ?int $version = null){
 		$this->parts = [$part1, $part2, $part3, $part4];
 
 		$this->version = $version ?? ($this->parts[1] & 0xf000) >> 12;
@@ -64,7 +64,7 @@ class UUID{
 	/**
 	 * Creates an UUID from an hexadecimal representation
 	 */
-	public static function fromString(string $uuid, int $version = null) : UUID{
+	public static function fromString(string $uuid, ?int $version = null) : UUID{
 		//TODO: should we be stricter about the notation (8-4-4-4-12)?
 		$binary = @hex2bin(str_replace("-", "", trim($uuid)));
 		if($binary === false){
@@ -78,7 +78,7 @@ class UUID{
 	 *
 	 * @throws InvalidArgumentException
 	 */
-	public static function fromBinary(string $uuid, int $version = null) : UUID{
+	public static function fromBinary(string $uuid, ?int $version = null) : UUID{
 		if(strlen($uuid) !== 16){
 			throw new InvalidArgumentException("Must have exactly 16 bytes");
 		}

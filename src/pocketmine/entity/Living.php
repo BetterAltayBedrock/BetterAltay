@@ -55,6 +55,7 @@ use pocketmine\Player;
 use pocketmine\timings\Timings;
 use pocketmine\utils\Binary;
 use pocketmine\utils\Color;
+use pocketmine\utils\Utils;
 use pocketmine\utils\UUID;
 use function abs;
 use function array_shift;
@@ -62,7 +63,6 @@ use function atan2;
 use function ceil;
 use function count;
 use function floor;
-use function lcg_value;
 use function max;
 use function min;
 use function mt_getrandmax;
@@ -866,7 +866,7 @@ abstract class Living extends Entity implements Damageable{
 			$this->setBreathing(false);
 
 			if(($respirationLevel = $this->armorInventory->getHelmet()->getEnchantmentLevel(Enchantment::RESPIRATION)) <= 0 or
-				lcg_value() <= (1 / ($respirationLevel + 1))
+				Utils::randomFloat() <= (1 / ($respirationLevel + 1))
 			){
 				$ticks -= $tickDiff;
 				if($ticks <= -20){

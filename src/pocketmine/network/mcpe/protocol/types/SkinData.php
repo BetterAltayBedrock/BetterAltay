@@ -85,7 +85,7 @@ class SkinData{
 		string $resourcePatch,
 		SkinImage $skinImage,
 		array $animations = [],
-		SkinImage $capeImage = null,
+		?SkinImage $capeImage = null,
 		string $geometryData = "{}",
 		string $geometryDataEngineVersion = ProtocolInfo::MINECRAFT_VERSION_NETWORK,
 		string $animationData = "",

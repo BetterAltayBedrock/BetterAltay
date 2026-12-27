@@ -133,7 +133,7 @@ class SimpleChunkManager implements ChunkManager{
 	/**
 	 * @return void
 	 */
-	public function setChunk(int $chunkX, int $chunkZ, Chunk $chunk = null){
+	public function setChunk(int $chunkX, int $chunkZ, ?Chunk $chunk = null){
 		if($chunk === null){
 			unset($this->chunks[Level::chunkHash($chunkX, $chunkZ)]);
 			return;

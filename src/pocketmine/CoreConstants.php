@@ -27,7 +27,7 @@ use function define;
 use function defined;
 use function dirname;
 
-// composer autoload doesn't use require_once and also pthreads can inherit things
+// composer autoload doesn't use require_once and threads can inherit things
 if(defined('pocketmine\_CORE_CONSTANTS_INCLUDED')){
 	return;
 }

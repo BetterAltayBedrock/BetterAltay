@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b9506d4cb7398ca53cacf932ab065473",
+    "content-hash": "22f046c1853cbae0cfe8da0ba5b00856",
     "packages": [
         {
             "name": "adhocore/json-comment",
@@ -253,47 +253,6 @@
             "time": "2026-12-09T00:57:42+00:00"
         },
         {
-            "name": "pocketmine/binaryutils",
-            "version": "0.1.13",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/pmmp/BinaryUtils.git",
-                "reference": "0abee38d4e2861621f262c79a2a3d699d8a697f4"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/pmmp/BinaryUtils/zipball/0abee38d4e2861621f262c79a2a3d699d8a697f4",
-                "reference": "0abee38d4e2861621f262c79a2a3d699d8a697f4",
-                "shasum": ""
-            },
-            "require": {
-                "php": "^7.2 || ^8.0",
-                "php-64bit": "*"
-            },
-            "require-dev": {
-                "phpstan/extension-installer": "^1.0",
-                "phpstan/phpstan": "0.12.67",
-                "phpstan/phpstan-strict-rules": "^0.12.4"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "pocketmine\\utils\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "LGPL-3.0"
-            ],
-            "description": "Classes and methods for conveniently handling binary data",
-            "support": {
-                "issues": "https://github.com/pmmp/BinaryUtils/issues",
-                "source": "https://github.com/pmmp/BinaryUtils/tree/0.1.13"
-            },
-            "abandoned": true,
-            "time": "2021-01-15T14:19:13+00:00"
-        },
-        {
             "name": "pocketmine/callback-validator",
             "version": "1.0.4",
             "source": {
@@ -345,51 +304,6 @@
             "time": "2025-12-24T01:25:05+00:00"
         },
         {
-            "name": "pocketmine/classloader",
-            "version": "0.1.3",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/pmmp/ClassLoader.git",
-                "reference": "3c484a27787f7732ce842ed694928a29ba340961"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/pmmp/ClassLoader/zipball/3c484a27787f7732ce842ed694928a29ba340961",
-                "reference": "3c484a27787f7732ce842ed694928a29ba340961",
-                "shasum": ""
-            },
-            "require": {
-                "ext-pthreads": "~3.2.0 || ^4.0",
-                "ext-reflection": "*",
-                "php": "^7.2 || ^8.0"
-            },
-            "conflict": {
-                "pocketmine/spl": "<0.4"
-            },
-            "require-dev": {
-                "phpstan/extension-installer": "^1.0",
-                "phpstan/phpstan": "0.12.99",
-                "phpstan/phpstan-strict-rules": "^0.12.4"
-            },
-            "type": "library",
-            "autoload": {
-                "classmap": [
-                    "./src"
-                ]
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "LGPL-3.0"
-            ],
-            "description": "Ad-hoc autoloading components used by PocketMine-MP",
-            "support": {
-                "issues": "https://github.com/pmmp/ClassLoader/issues",
-                "source": "https://github.com/pmmp/ClassLoader/tree/0.1.3"
-            },
-            "abandoned": "pocketmine/pocketmine-mp",
-            "time": "2021-11-01T20:13:55+00:00"
-        },
-        {
             "name": "pocketmine/log",
             "version": "0.2.1",
             "source": {
@@ -430,51 +344,6 @@
             },
             "abandoned": true,
             "time": "2021-01-15T14:32:41+00:00"
-        },
-        {
-            "name": "pocketmine/log-pthreads",
-            "version": "0.1.4",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/pmmp/LogPthreads.git",
-                "reference": "01620c3628cdaa6b4a21122cff4c5d2f70b5c1d3"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/pmmp/LogPthreads/zipball/01620c3628cdaa6b4a21122cff4c5d2f70b5c1d3",
-                "reference": "01620c3628cdaa6b4a21122cff4c5d2f70b5c1d3",
-                "shasum": ""
-            },
-            "require": {
-                "ext-pthreads": "~3.2.0 || ^4.0",
-                "php": "^7.2 || ^8.0",
-                "pocketmine/log": "^0.2.0"
-            },
-            "conflict": {
-                "pocketmine/spl": "<0.4"
-            },
-            "require-dev": {
-                "phpstan/extension-installer": "^1.0",
-                "phpstan/phpstan": "0.12.80",
-                "phpstan/phpstan-strict-rules": "^0.12.4"
-            },
-            "type": "library",
-            "autoload": {
-                "classmap": [
-                    "./src"
-                ]
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "LGPL-3.0"
-            ],
-            "description": "Logging components specialized for pthreads used by PocketMine-MP and related projects",
-            "support": {
-                "issues": "https://github.com/pmmp/LogPthreads/issues",
-                "source": "https://github.com/pmmp/LogPthreads/tree/0.1.4"
-            },
-            "abandoned": "pocketmine/pocketmine-mp",
-            "time": "2021-11-01T20:36:53+00:00"
         },
         {
             "name": "pocketmine/math",
@@ -563,47 +432,6 @@
             },
             "abandoned": true,
             "time": "2021-11-01T20:52:51+00:00"
-        },
-        {
-            "name": "pocketmine/snooze",
-            "version": "0.1.6",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/pmmp/Snooze.git",
-                "reference": "92abf1e988c71635d466abb777f61f89e5a9c990"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/pmmp/Snooze/zipball/92abf1e988c71635d466abb777f61f89e5a9c990",
-                "reference": "92abf1e988c71635d466abb777f61f89e5a9c990",
-                "shasum": ""
-            },
-            "require": {
-                "ext-pthreads": "~3.2.0 || ^4.0",
-                "php-64bit": "^7.2 || ^8.0"
-            },
-            "require-dev": {
-                "phpstan/extension-installer": "^1.0",
-                "phpstan/phpstan": "0.12.76",
-                "phpstan/phpstan-strict-rules": "^0.12.4"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "pocketmine\\snooze\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "LGPL-3.0"
-            ],
-            "description": "Thread notification management library for code using the pthreads extension",
-            "support": {
-                "issues": "https://github.com/pmmp/Snooze/issues",
-                "source": "https://github.com/pmmp/Snooze/tree/0.1.6"
-            },
-            "abandoned": true,
-            "time": "2021-11-01T20:48:46+00:00"
         },
         {
             "name": "pocketmine/spl",
@@ -2590,11 +2418,11 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.1",
+        "php": "^8.6",
         "php-64bit": "*",
         "php-ipv6": "*",
         "ext-chunkutils2": "^0.3.1",
-        "ext-crypto": "^0.3.1",
+        "ext-crypto": "^0.4.0",
         "ext-ctype": "*",
         "ext-curl": "*",
         "ext-date": "*",
@@ -2603,14 +2431,13 @@
         "ext-json": "*",
         "ext-mbstring": "*",
         "ext-openssl": "*",
+        "ext-parallel": "^1.2.16",
         "ext-pcre": "*",
         "ext-phar": "*",
-        "ext-pthreads": "^4.0",
         "ext-reflection": "*",
         "ext-simplexml": "*",
         "ext-sockets": "*",
         "ext-spl": "*",
-        "ext-webrtc": "*",
         "ext-yaml": ">=2.0.0",
         "ext-zip": "*",
         "ext-zlib": ">=1.2.11",
@@ -2618,7 +2445,7 @@
     },
     "platform-dev": {},
     "platform-overrides": {
-        "php": "8.1.0"
+        "php": "8.6.1"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.6.0"
 }

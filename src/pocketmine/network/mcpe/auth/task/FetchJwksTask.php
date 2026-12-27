@@ -30,6 +30,7 @@ use pocketmine\utils\Internet;
 use function chr;
 use function json_decode;
 use function ltrim;
+use function ord;
 use function pack;
 
 class FetchJwksTask extends AsyncTask{
@@ -104,8 +105,8 @@ class FetchJwksTask extends AsyncTask{
 		$mod = JWT::urlsafeB64Decode($n);
 		$exp = JWT::urlsafeB64Decode($e);
 
-		$modulus = pack('Ca*a*', 2, self::encodeLength(\strlen($mod)), $mod);
-		$publicExponent = pack('Ca*a*', 2, self::encodeLength(\strlen($exp)), $exp);
+		$modulus = self::encodeUnsignedInteger($mod);
+		$publicExponent = self::encodeUnsignedInteger($exp);
 
 		$rsaPublicKey = pack(
 			'Ca*a*a*',
@@ -130,6 +131,15 @@ class FetchJwksTask extends AsyncTask{
 		return "-----BEGIN PUBLIC KEY-----\r\n" .
 			\chunk_split(\base64_encode($rsaPublicKey), 64) .
 			'-----END PUBLIC KEY-----';
+	}
+
+	/** An INTEGER whose first bit is set reads as a negative number, which OpenSSL 4 refuses in a key. */
+	private static function encodeUnsignedInteger(string $bytes) : string{
+		if((ord($bytes[0] ?? "\0") & 0x80) !== 0){
+			$bytes = "\0" . $bytes;
+		}
+
+		return pack('Ca*a*', 2, self::encodeLength(\strlen($bytes)), $bytes);
 	}
 
 	protected static function encodeLength(int $length) : string{

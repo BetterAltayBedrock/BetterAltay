@@ -27,7 +27,7 @@ if [ "$PHP_BINARY" == "" ]; then
 		PHP_BINARY=$(type -p php)
 	else
 		echo "Couldn't find a PHP binary in system PATH or $PWD/bin/php7/bin"
-		echo "Please refer to the installation instructions at https://doc.pmmp.io/en/rtfd/installation.html"
+		echo "Download it from https://github.com/BetterAltayBedrock/PHPBuild/releases"
 		exit 1
 	fi
 fi
@@ -37,7 +37,7 @@ if [ "$POCKETMINE_FILE" == "" ]; then
 		POCKETMINE_FILE="./BetterAltay.phar"
 	else
 		echo "BetterAltay.phar not found"
-		echo "Downloads can be found at https://github.com/Benedikt05/BetterAltay/releases"
+		echo "Downloads can be found at https://github.com/BetterAltayBedrock/BetterAltay/releases"
 		exit 1
 	fi
 fi

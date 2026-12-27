@@ -2,25 +2,21 @@
 ## Pre-requisites
 - A bash shell (git bash is sufficient for Windows)
 - [`git`](https://git-scm.com) available in your shell
-- PHP 8.0 or newer available in your shell
+- The PHP 8.6 binary of BetterAltay, see below
 - [`composer`](https://getcomposer.org) available in your shell
 
-## Custom PHP binaries
-Because BetterAltay requires several non-standard PHP extensions and configuration, PMMP provides scripts to build custom binaries for running BetterAltay, as well as prebuilt binaries.
+## PHP binary
+BetterAltay needs PHP 8.6 with extensions that standard builds do not have, such as `parallel` (threads) and `nethernet` (player connections). [PHPBuild](https://github.com/BetterAltayBedrock/PHPBuild) has the [prebuilt binaries](https://github.com/BetterAltayBedrock/PHPBuild/releases) and the scripts to compile them.
 
-- [Prebuilt binaries](https://jenkins.pmmp.io/job/PHP-8.0-Aggregate)
-- [Compile scripts](https://github.com/pmmp/php-build-scripts) are provided as a submodule in the path `build/php`
-
-If you use a custom binary, you'll need to replace `composer` usages in this guide with `path/to/your/php path/to/your/composer.phar`.
+Run Composer with that binary: replace `composer` in this guide with `path/to/your/php path/to/your/composer.phar`.
 
 ## Setting up environment
-1. `git clone --recursive https://github.com/Benedikt05/BetterAltay.git`
+1. `git clone https://github.com/BetterAltayBedrock/BetterAltay.git`
 2. `composer install`
 
 ## Checking out a different branch to build
 1. `git checkout <branch to checkout>`
-2. `git submodule update --init`
-3. Re-run `composer install` to synchronize dependencies.
+2. Re-run `composer install` to synchronize dependencies.
 
 ## Optimizing for release builds
 1. Add the flags `--no-dev --classmap-authoritative` to your `composer install` command. This will reduce build size and improve autoloading speed.
@@ -34,11 +30,9 @@ Run `composer make-server` using your preferred PHP binary. It'll drop a `Better
 
 You can also use the `--out` option to change the output filename.
 
-There is a bug in PHP that might cause an error which looks like this:
-```
-Fatal error: Uncaught BadMethodCallException: unable to create temporary file in PocketMine-MP/build/server-phar.php:119
-```
-You can work around it by setting `ulimit -n` to some bigger number, e.g. `8192`, or by updating your PHP version to at least 8.0.3.
-
 ## Running BetterAltay from source code
 Run `src/pocketmine/PocketMine.php` using your preferred PHP binary.
+
+## Running the tests
+- Unit tests: `php vendor/bin/phpunit --bootstrap vendor/autoload.php tests/phpunit`
+- Integration tests: `tests/run-server-tests.sh`. It builds the phar without the development packages, so run `composer install` again afterwards.
