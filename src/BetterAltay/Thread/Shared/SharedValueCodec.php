@@ -159,9 +159,9 @@ final class SharedValueCodec
     }
 
     /**
-     * @param array{string, string|null, int}       $class
-     * @param array{string, Channel, Channel, Sync} $exportedState
-     * @param array<string, mixed>                  $readOnlyValues
+     * @param array{string, string|null, int} $class
+     * @param array{string, Channel, Sync}    $exportedState
+     * @param array<string, mixed>            $readOnlyValues
      */
     private static function decodeThreaded(array $class, array $exportedState, array $readOnlyValues): Threaded
     {

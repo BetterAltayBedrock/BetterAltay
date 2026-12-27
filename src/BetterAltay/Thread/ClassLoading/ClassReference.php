@@ -20,6 +20,7 @@ use ReflectionException;
 use function class_exists;
 use function is_file;
 use function str_contains;
+use function substr;
 
 /**
  * Names a class for another thread, which may not have loaded it.
@@ -52,8 +53,10 @@ final class ClassReference
     private static function describe(ReflectionClass $class): array
     {
         $file = $class->getFileName();
+        // a copy, because PHP notes on the original which class it names, and that note is wrong in another thread
+        $name = substr($class->getName() . " ", 0, -1);
 
-        return [$class->getName(), $file === false ? null : $file, (int) $class->getStartLine()];
+        return [$name, $file === false ? null : $file, (int) $class->getStartLine()];
     }
 
     /**

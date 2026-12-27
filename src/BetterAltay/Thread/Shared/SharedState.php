@@ -24,6 +24,7 @@ use WeakReference;
 
 use function array_key_first;
 use function array_key_last;
+use function array_slice;
 use function bin2hex;
 use function count;
 use function is_int;
@@ -52,11 +53,15 @@ final class SharedState
     /** @var WeakReference<Threaded>|null The object this thread uses the state through, if it is of one. */
     private ?WeakReference $handle = null;
     private int $nextIndex = 0;
-    private int $waiters = 0;
+    /** @var array<int, Channel> Where each thread that waits expects its wake-up, in order. Only valid while locked. */
+    private array $waiters = [];
+    private int $nextWaiter = 0;
+    /** Where this thread expects its own wake-up. Made by the first wait(). */
+    private ?Channel $wakeUp = null;
     private int $depth = 0;
 
     private function __construct(public readonly string $id, private readonly Channel $content,
-        private readonly Channel $wakeUps, public readonly Sync $status) {}
+        public readonly Sync $status) {}
 
     /**
      * Makes a new state, locked by the caller.
@@ -65,8 +70,7 @@ final class SharedState
      */
     public static function createLocked(): self
     {
-        $state = new self(bin2hex(random_bytes(12)), new Channel(1), new Channel(Channel::Infinite),
-            new Sync(ThreadStatus::Created->value));
+        $state = new self(bin2hex(random_bytes(12)), new Channel(1), new Sync(ThreadStatus::Created->value));
         $state->depth = 1;
         self::$known[$state->id] = WeakReference::create($state);
 
@@ -76,15 +80,15 @@ final class SharedState
     /**
      * Returns what another thread needs to open the state.
      *
-     * @return array{string, Channel, Channel, Sync}
+     * @return array{string, Channel, Sync}
      */
     public function export(): array
     {
-        return [$this->id, $this->content, $this->wakeUps, $this->status];
+        return [$this->id, $this->content, $this->status];
     }
 
     /**
-     * @param array{string, Channel, Channel, Sync} $exported
+     * @param array{string, Channel, Sync} $exported
      */
     public static function open(array $exported): self
     {
@@ -130,59 +134,65 @@ final class SharedState
 
     private function take(): void
     {
-        [$this->properties, $this->elements, $this->nextIndex, $this->waiters] = $this->content->recv();
+        [$this->properties, $this->elements, $this->nextIndex, $this->waiters, $this->nextWaiter]
+            = $this->content->recv();
     }
 
     private function put(): void
     {
-        $this->content->send([$this->properties, $this->elements, $this->nextIndex, $this->waiters]);
-        $this->properties = $this->elements = [];
+        $this->content->send([$this->properties, $this->elements, $this->nextIndex, $this->waiters, $this->nextWaiter]);
+        $this->properties = $this->elements = $this->waiters = [];
     }
 
-    /** Gives the lock up until another thread wakes this one. Returns false when the time ran out first. */
+    /**
+     * Gives the lock up until another thread wakes this one. Returns false when the time ran out first.
+     *
+     * Each thread is woken through a channel of its own. With one for all of them, a thread that calls notify() and
+     * then wait() could take the wake-up it had just sent to another.
+     */
     public function wait(int $timeoutMicroseconds): bool
     {
         $this->lock();
         $depth = $this->depth;
-        $this->waiters++;
+        $wakeUp = $this->wakeUp ??= new Channel(1);
+        $place = $this->nextWaiter++;
+        $this->waiters[$place] = $wakeUp;
         $this->depth = 0;
         $this->put();
 
-        $woken = $this->receiveWakeUp($timeoutMicroseconds);
+        $isReceived = self::receiveWakeUp($wakeUp, $timeoutMicroseconds);
 
         $this->take();
         $this->depth = $depth;
-        if (!$woken) {
-            if ($this->waiters > 0) {
-                $this->waiters--;
-            } else {
-                // somebody counted this thread as woken after its time ran out
-                $this->wakeUps->recv();
-            }
+        $isWoken = !isset($this->waiters[$place]);
+        unset($this->waiters[$place]);
+        if ($isWoken && !$isReceived) {
+            // it was sent after the time ran out, and must not end the next wait
+            $wakeUp->recv();
         }
 
         $this->unlock();
 
-        return $woken;
+        return $isWoken;
     }
 
-    private function receiveWakeUp(int $timeoutMicroseconds): bool
+    private static function receiveWakeUp(Channel $wakeUp, int $timeoutMicroseconds): bool
     {
         if ($timeoutMicroseconds <= 0) {
-            $this->wakeUps->recv();
+            $wakeUp->recv();
             return true;
         }
 
-        return ChannelReader::pollFor($this->wakeUps, $timeoutMicroseconds) !== null;
+        return ChannelReader::pollFor($wakeUp, $timeoutMicroseconds) !== null;
     }
 
-    /** Wakes the given number of waiting threads, or all of them. */
+    /** Wakes the given number of waiting threads, those that wait longest first, or all of them. */
     public function notify(?int $limit = null): void
     {
         $this->lock();
-        for ($left = $limit ?? $this->waiters; $left > 0 && $this->waiters > 0; $left--) {
-            $this->waiters--;
-            $this->wakeUps->send(true);
+        foreach (array_slice($this->waiters, 0, $limit, true) as $place => $wakeUp) {
+            unset($this->waiters[$place]);
+            $wakeUp->send(true);
         }
 
         $this->unlock();

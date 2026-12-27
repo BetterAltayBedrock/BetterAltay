@@ -69,11 +69,12 @@ final class ThreadBootstrap
      * @internal
      *
      * @param array<string, mixed> $encodedThread
+     *
+     * @throws Throwable when this thread cannot have the object that started it
      */
     public static function run(array $encodedThread): void
     {
-        /** @var Thread $thread */
-        $thread = SharedValueCodec::decode($encodedThread);
+        $thread = self::decodeThread($encodedThread);
         self::$current = $thread;
         $status = $thread->shareThreadedState()->status;
         $status->set(ThreadStatus::Running->value);
@@ -84,6 +85,24 @@ final class ThreadBootstrap
             $status->set(ThreadStatus::Crashed->value);
             self::reportUncaught($thread, $exception);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $encodedThread
+     *
+     * @throws Throwable what went wrong, after it was reported: nobody reads what a thread throws
+     */
+    private static function decodeThread(array $encodedThread): Thread
+    {
+        try {
+            /** @var Thread $thread */
+            $thread = SharedValueCodec::decode($encodedThread);
+        } catch (Throwable $exception) {
+            echo PHP_EOL . "Cannot start a thread: " . $exception . PHP_EOL;
+            throw $exception;
+        }
+
+        return $thread;
     }
 
     /** @internal */
