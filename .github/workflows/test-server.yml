@@ -33,4 +33,4 @@ jobs:
         run: php vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-warning tests/phpunit
 
       - name: Build the server and run its integration tests
-        run: ./tests/run-server-tests.sh -t4
+        run: bash ./tests/run-server-tests.sh -t4
